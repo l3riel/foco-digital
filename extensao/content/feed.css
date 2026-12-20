@@ -31,3 +31,9 @@ html[data-foco-inicio] [data-foco-fluxo="status"]::before {
 html[data-foco-inicio] [data-foco-carregador] {
   display: none !important;
 }
+
+/* Saída de "/": o React ainda mantém o feed antigo montado por um instante (ou por trás de um post em modal).
+   O que era do feed continua oculto, nó a nó, até sair do DOM ou ser reaproveitado. Vale em qualquer rota. */
+[data-foco-oculto] {
+  display: none !important;
+}

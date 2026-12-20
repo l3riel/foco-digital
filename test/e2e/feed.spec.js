@@ -357,6 +357,156 @@ test.describe('Reciclagem de nós', () => {
   });
 });
 
+// Saída de "/" pela SPA: o React demora para desmontar o feed antigo, que não pode aparecer nesse intervalo.
+// Os artigos do feed ganham data-antigo no teste, para separá-los dos artigos da página de destino (também data-n=1).
+function etiquetarFeedAntigo(pagina) {
+  return pagina.evaluate(() => document.querySelectorAll('main article').forEach((a) => a.setAttribute('data-antigo', '')));
+}
+
+function iniciarAmostragem(pagina) {
+  return pagina.evaluate(() => {
+    window.__amostras = [];
+    window.__amostrando = true;
+    const amostrar = () => {
+      const visiveis = [...document.querySelectorAll('article[data-antigo]')].filter((a) => a.checkVisibility()).length;
+      window.__amostras.push({ rota: location.pathname, visiveis });
+      if (window.__amostrando) requestAnimationFrame(amostrar);
+    };
+    requestAnimationFrame(amostrar);
+  });
+}
+
+async function pararAmostragem(pagina) {
+  return pagina.evaluate(() => {
+    window.__amostrando = false;
+    return window.__amostras;
+  });
+}
+
+function visiveisAntigos(amostras) {
+  return amostras.filter((a) => a.visiveis > 0);
+}
+
+function ocultos(pagina) {
+  return pagina.evaluate(() => document.querySelectorAll('[data-foco-oculto]').length);
+}
+
+test.describe('Saída de / com o feed antigo ainda montado', () => {
+  test('/ → /direct/inbox/ com desmontagem atrasada: nenhum quadro mostra o feed antigo', async ({ contexto }) => {
+    const pagina = await abrir(contexto, '/');
+    await etiquetarFeedAntigo(pagina);
+    await pagina.evaluate(() => { window.sim.atraso = 500; });
+    await iniciarAmostragem(pagina);
+
+    await pagina.click('nav a[href="/direct/inbox/"]');
+    await pagina.waitForURL('**/direct/inbox/');
+    expect(await pagina.locator('article[data-antigo]').count(), 'feed antigo ainda montado').toBe(3);
+    await expect(pagina.getByRole('link', { name: 'Conversa 1' })).toBeVisible();
+
+    const amostras = await pararAmostragem(pagina);
+    expect(amostras.filter((a) => a.rota === '/direct/inbox/').length).toBeGreaterThan(10);
+    expect(visiveisAntigos(amostras)).toEqual([]);
+    expect(await pagina.locator('article[data-antigo]').count()).toBe(0);
+    expect(await ocultos(pagina)).toBe(0);
+    expect(await marcas(pagina)).toBe(0);
+  });
+
+  test('post em /p/ID/ aberto em modal: o feed ao fundo continua oculto e o modal visível', async ({ contexto }) => {
+    const pagina = await abrir(contexto, '/');
+    await etiquetarFeedAntigo(pagina);
+    await iniciarAmostragem(pagina);
+
+    await pagina.evaluate(() => window.sim.abrirPostModal());
+    await expect(pagina.locator('#modal article')).toBeVisible();
+    await pagina.waitForTimeout(300);
+
+    expect(new URL(pagina.url()).pathname).toBe('/p/MODAL/');
+    expect(await pagina.locator('article[data-antigo]').count()).toBe(3);
+    expect(visiveisAntigos(await pararAmostragem(pagina))).toEqual([]);
+    await expect(pagina.locator('main article:visible')).toHaveCount(0);
+
+    // Fechar o modal volta a "/" e o bloqueio normal assume (marcas próprias do estado de saída somem).
+    await pagina.evaluate(() => window.sim.fecharModal());
+    await expect(pagina.locator('#rota')).toHaveText('Rota: /');
+    await expect(pagina.locator('main article:visible')).toHaveCount(0);
+    await expect(pagina.locator(STATUS)).toHaveCount(1);
+    expect(await ocultos(pagina)).toBe(0);
+  });
+
+  test('/p/ID/ como página: o artigo novo aparece mesmo com o feed antigo ainda montado', async ({ contexto }) => {
+    const pagina = await abrir(contexto, '/');
+    await etiquetarFeedAntigo(pagina);
+    await pagina.evaluate(() => { window.sim.atraso = 400; });
+    await iniciarAmostragem(pagina);
+
+    await pagina.evaluate(() => document.querySelector('nav a[href="/explore/"]').setAttribute('href', '/p/ABC/'));
+    await pagina.click('nav a[href="/p/ABC/"]');
+    await expect(pagina.locator('main article:visible')).toHaveCount(1);
+    await expect(pagina.locator('main article:visible')).not.toHaveAttribute('data-antigo', /.*/);
+    expect(visiveisAntigos(await pararAmostragem(pagina))).toEqual([]);
+  });
+
+  test('nó de artigo reaproveitado com outro conteúdo em /p/ID/ fica visível; os demais seguem ocultos', async ({ contexto }) => {
+    const pagina = await abrir(contexto, '/');
+    await etiquetarFeedAntigo(pagina);
+    await pagina.evaluate(() => {
+      window.sim.atraso = 60000;
+      document.querySelector('nav a[href="/explore/"]').setAttribute('href', '/p/ABC/');
+    });
+    await pagina.click('nav a[href="/p/ABC/"]');
+    await expect(pagina.locator('main article:visible')).toHaveCount(0);
+
+    await pagina.evaluate(() => window.sim.reaproveitarArtigo());
+    await expect(pagina.locator('main article:visible')).toHaveCount(1);
+    await expect(pagina.locator('main article[data-antigo]').first()).toBeVisible();
+    await expect(pagina.locator('main article[data-n="55"]')).toBeVisible();
+    await expect(pagina.locator('main article[data-antigo]:visible')).toHaveCount(1);
+  });
+
+  test('voltar para / durante a transição e cliques rápidos: feed oculto o tempo todo', async ({ contexto }) => {
+    const pagina = await abrir(contexto, '/');
+    await etiquetarFeedAntigo(pagina);
+    await pagina.evaluate(() => { window.sim.atraso = 300; });
+    await iniciarAmostragem(pagina);
+
+    for (const alvo of ['/direct/inbox/', '/', '/direct/inbox/', '/']) {
+      await pagina.click(`nav a[href="${alvo}"]`);
+    }
+    await pagina.waitForTimeout(700);
+    await expect(pagina.locator('#rota')).toHaveText('Rota: /');
+    await expect(pagina.locator('main article:visible')).toHaveCount(0);
+    await expect(pagina.locator(STATUS)).toHaveCount(1);
+    expect(await ocultos(pagina)).toBe(0);
+    expect(visiveisAntigos(await pararAmostragem(pagina))).toEqual([]);
+  });
+
+  test('popstate saindo de /: feed antigo não aparece durante a desmontagem atrasada', async ({ contexto }) => {
+    const pagina = await abrir(contexto, '/direct/inbox/');
+    await pagina.click('nav a[href="/"]');
+    await expect(pagina.locator('#rota')).toHaveText('Rota: /');
+    await etiquetarFeedAntigo(pagina);
+    await pagina.evaluate(() => { window.sim.atraso = 500; });
+    await iniciarAmostragem(pagina);
+
+    await pagina.goBack();
+    await expect(pagina.locator('#rota')).toHaveText('Rota: /direct/inbox/');
+    await expect(pagina.getByRole('link', { name: 'Conversa 1' })).toBeVisible();
+    expect(visiveisAntigos(await pararAmostragem(pagina))).toEqual([]);
+  });
+
+  test('vídeo de artigo oculto não toca: play() é pausado', async ({ contexto }) => {
+    const pagina = await abrir(contexto, '/');
+    const pausado = await pagina.evaluate(async () => {
+      const v = window.sim.criarVideo();
+      document.querySelector('main article').append(v);
+      try { await v.play(); } catch (erro) { /* a pausa vem do content script */ }
+      await new Promise((resolver) => setTimeout(resolver, 150));
+      return v.paused;
+    });
+    expect(pausado).toBe(true);
+  });
+});
+
 test.describe('Carga', () => {
   test('inserção de 500 artigos de uma vez não trava e fica oculta', async ({ contexto }) => {
     const pagina = await abrir(contexto, '/?vazio=1');

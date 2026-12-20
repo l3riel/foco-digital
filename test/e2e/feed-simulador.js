@@ -13,7 +13,8 @@ function scriptPagina() {
   const $ = (id) => document.getElementById(id);
   const busca = location.search;
   const IMAGEM = 'data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==';
-  const sim = { lotes: 0 };
+  // atraso: ms que a "SPA" espera para desmontar o conteúdo antigo depois do pushState/popstate (0 = na hora).
+  const sim = { lotes: 0, atraso: 0 };
   window.sim = sim;
 
   function artigo(n) {
@@ -222,6 +223,44 @@ function scriptPagina() {
     document.body.append(d);
   };
 
+  // Troca o conteúdo da rota atual, na hora ou depois de sim.atraso ms (feed antigo ainda montado nesse intervalo).
+  function renderizarComAtraso() {
+    if (sim.atraso > 0) setTimeout(() => renderizar(false), sim.atraso);
+    else renderizar(false);
+  }
+
+  // Muda o primeiro artigo da lista para outro conteúdo SEM trocar o nó (o React reaproveitando o elemento).
+  sim.reaproveitarArtigo = () => {
+    const a = $('lista').querySelector('article');
+    const novo = artigo(55);
+    a.setAttribute('data-n', '55');
+    a.replaceChildren(...novo.childNodes);
+  };
+
+  // Post aberto em modal por cima do feed: a URL vira /p/ID/, o feed continua montado e o diálogo entra no body.
+  sim.abrirPostModal = () => {
+    history.pushState({}, '', '/p/MODAL/');
+    sim.abrirModal();
+  };
+
+  sim.fecharModal = () => {
+    const m = $('modal');
+    if (m) m.remove();
+    history.back();
+  };
+
+  // Vídeo mudo e reproduzível sem arquivo nem rede (canvas -> MediaStream).
+  sim.criarVideo = () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 16;
+    canvas.height = 16;
+    canvas.getContext('2d').fillRect(0, 0, 16, 16);
+    const v = document.createElement('video');
+    v.muted = true;
+    v.srcObject = canvas.captureStream(5);
+    return v;
+  };
+
   document.addEventListener('click', (evento) => {
     const alvo = evento.target.closest('a[href], [data-nav]');
     if (!alvo) return;
@@ -229,10 +268,10 @@ function scriptPagina() {
     if (!destino || !destino.startsWith('/')) return;
     evento.preventDefault();
     history.pushState({}, '', destino);
-    renderizar(false);
+    renderizarComAtraso();
   });
 
-  window.addEventListener('popstate', () => renderizar(false));
+  window.addEventListener('popstate', renderizarComAtraso);
 
   renderizar(true);
   observarCarregador();

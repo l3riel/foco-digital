@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
   "name": "Foco Digital (protótipo)",
-  "version": "0.2.0",
-  "description": "Remove Reels do Instagram web e bloqueia o feed inicial.",
-  "permissions": ["declarativeNetRequest"],
+  "version": "0.3.1",
+  "description": "Tira Reels e o feed inicial do Instagram web e limita o uso a 5 stories e 30 min por dia.",
+  "permissions": ["declarativeNetRequest", "storage"],
   "host_permissions": ["https://www.instagram.com/*"],
   "declarative_net_request": {
     "rule_resources": [
@@ -15,6 +15,12 @@
       "matches": ["https://www.instagram.com/*"],
       "js": ["lib/regras.js", "content/instagram.js", "content/feed.js"],
       "css": ["content/feed.css"],
+      "run_at": "document_start"
+    },
+    {
+      "matches": ["https://www.instagram.com/*"],
+      "js": ["lib/limites.js", "content/limites.js"],
+      "css": ["content/limites.css"],
       "run_at": "document_start"
     },
     {

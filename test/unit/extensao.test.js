@@ -12,7 +12,7 @@ const EXTENSAO = path.join(RAIZ, 'extensao');
 const manifest = JSON.parse(fs.readFileSync(path.join(EXTENSAO, 'manifest.json'), 'utf8'));
 
 const PERMISSOES_PROIBIDAS = [
-  'cookies', 'history', 'tabs', 'webRequest', 'webRequestBlocking', 'activeTab', 'scripting', 'storage',
+  'cookies', 'history', 'tabs', 'webRequest', 'webRequestBlocking', 'activeTab', 'scripting',
   'nativeMessaging', 'identity', 'clipboardRead', 'clipboardWrite',
 ];
 
@@ -21,8 +21,10 @@ test('manifest é MV3 com incognito spanning', () => {
   assert.equal(manifest.incognito, 'spanning');
 });
 
-test('permissões mínimas: só declarativeNetRequest', () => {
-  assert.deepEqual(manifest.permissions, ['declarativeNetRequest']);
+// declarativeNetRequest redireciona Reels e Explorar; storage guarda, por perfil do Chrome, só o contador
+// diário dos limites (data, segundos e chaves dos stories vistos). Qualquer outra permissão é nova superfície.
+test('permissões mínimas: exatamente declarativeNetRequest e storage', () => {
+  assert.deepEqual([...manifest.permissions].sort(), ['declarativeNetRequest', 'storage']);
   for (const permissao of PERMISSOES_PROIBIDAS) {
     assert.ok(!manifest.permissions.includes(permissao), `permissão proibida: ${permissao}`);
   }
@@ -48,6 +50,41 @@ test('regras.js dentro da extensão é cópia idêntica de src/regras.js', () =>
   assert.equal(copia, origem, 'rode `npm run sincronizar`');
 });
 
+test('content/limites.js entra num content script isolado em document_start', () => {
+  const entrada = manifest.content_scripts.find((c) => c.js.includes('content/limites.js'));
+  assert.ok(entrada, 'falta content script do limites.js');
+  assert.deepEqual(entrada.js, ['lib/limites.js', 'content/limites.js']);
+  assert.deepEqual(entrada.css, ['content/limites.css']);
+  assert.equal(entrada.run_at, 'document_start');
+  assert.equal(entrada.world, undefined, 'limites.js deve rodar no mundo isolado');
+  assert.deepEqual(entrada.matches, ['https://www.instagram.com/*']);
+});
+
+test('limites.js não faz rede, não lê texto da página nem usa innerHTML', () => {
+  const codigo = fs.readFileSync(path.join(EXTENSAO, 'content', 'limites.js'), 'utf8');
+  const proibidos = /fetch\(|XMLHttpRequest|sendBeacon|WebSocket|innerText|innerHTML|localStorage|sessionStorage/;
+  assert.doesNotMatch(codigo, proibidos);
+});
+
+test('limites.js dentro da extensão é cópia idêntica de src/limites.js', () => {
+  const origem = fs.readFileSync(path.join(RAIZ, 'src', 'limites.js'), 'utf8');
+  const copia = fs.readFileSync(path.join(EXTENSAO, 'lib', 'limites.js'), 'utf8');
+  assert.equal(copia, origem, 'rode `npm run sincronizar`');
+});
+
+// regras.js e limites.js são scripts clássicos no mesmo mundo isolado: um const repetido derruba o segundo.
+test('lib/regras.js e lib/limites.js carregam juntos no mesmo escopo global', () => {
+  const vm = require('node:vm');
+  const contexto = vm.createContext({ URL, globalThis: null });
+  contexto.globalThis = contexto;
+  for (const arquivo of ['regras.js', 'limites.js']) {
+    const codigo = fs.readFileSync(path.join(EXTENSAO, 'lib', arquivo), 'utf8');
+    vm.runInContext(codigo, contexto, { filename: arquivo });
+  }
+  assert.equal(typeof contexto.FocoRegras.isBloqueadaUrl, 'function');
+  assert.equal(contexto.FocoLimites.LIMITE_STORIES, 5);
+});
+
 test('script de navegação de página roda no mundo MAIN', () => {
   const doMundoMain = manifest.content_scripts.find((c) => c.world === 'MAIN');
   assert.ok(doMundoMain, 'falta content script com world MAIN');
@@ -71,9 +108,12 @@ test('feed.js e feed.css entram no content script do instagram.js, isolados e em
   assert.equal(entrada.world, undefined, 'feed.js deve rodar no mundo isolado');
 });
 
-test('versão da extensão é 0.2.0 e a descrição cita o feed', () => {
-  assert.equal(manifest.version, '0.2.0');
+test('versão da extensão é 0.3.1 e a descrição cita o feed e os limites', () => {
+  assert.equal(manifest.version, '0.3.1');
   assert.match(manifest.description, /feed/);
+  assert.match(manifest.description, /stories/);
+  assert.match(manifest.description, /30 min/);
+  assert.ok(manifest.description.length <= 132, 'a Chrome Web Store limita a descrição a 132 caracteres');
 });
 
 test('feed.js não faz rede, não lê texto nem dados da conta e não usa style inline', () => {

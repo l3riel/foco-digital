@@ -1,18 +1,24 @@
 // Content script isolado: bloqueia o feed inicial do Instagram (rota "/") sem tocar na coluna dos Stories.
 // Esconde os artigos do feed, a lista que os contém e o carregador de lotes, para a página não pedir mais conteúdo.
-// Marcas próprias: data-foco-inicio (no html), data-foco-fluxo (na lista) e data-foco-carregador (no carregador).
+// Marcas próprias: data-foco-inicio (no html), data-foco-fluxo (na lista), data-foco-carregador (no carregador)
+// e data-foco-oculto (nos artigos e blocos que eram do feed quando a rota saiu de "/", enquanto ainda estão montados).
 // Não insere nós no DOM do React, não lê texto nem dados da conta e não usa style inline.
 (() => {
   const EVENTO_ROTA = 'foco-digital:rota';
   const ATR_INICIO = 'data-foco-inicio';
   const ATR_FLUXO = 'data-foco-fluxo';
   const ATR_CARREGADOR = 'data-foco-carregador';
+  const ATR_OCULTO = 'data-foco-oculto';
   // Valor de data-foco-fluxo que liga o status ("Feed bloqueado..."): só na primeira lista.
   const VALOR_STATUS = 'status';
   // Interativos que precisam continuar visíveis (Stories, menu, campos). Antes do primeiro artigo, impedem marcar a lista.
   const SELETOR_PRESERVADO = 'a[href^="/stories/"], nav, input, textarea, select';
   const SELETOR_INTERATIVO = 'a, button, [role=button], [role=link]';
   let agendado = false;
+  // Ocultos pela saída de "/": o React demora a desmontar o feed antigo, e ele não pode aparecer nesse intervalo.
+  // Guarda-se também os filhos que o nó tinha, para saber se ele foi reaproveitado com outro conteúdo.
+  const ocultos = new Set();
+  const filhosIniciais = new WeakMap();
 
   function dentroDeArtigo(no, raiz) {
     for (let ancestral = no.parentElement; ancestral && ancestral !== raiz; ancestral = ancestral.parentElement) {
@@ -55,6 +61,68 @@
     if (!bloco || bloco.tagName === 'MAIN') return null;
     const irmao = bloco.nextElementSibling;
     return irmao && irmao.closest('main') && ehCarregador(irmao) ? irmao : null;
+  }
+
+  // Artigo (ou ancestral dele) que ainda pertence ao feed bloqueado: oculto pelo CSS em "/" ou pela marca de saída.
+  function artigoOculto(no) {
+    const emInicio = document.documentElement.hasAttribute(ATR_INICIO);
+    for (let a = no.parentElement; a; a = a.parentElement) {
+      if (a.tagName !== 'ARTICLE') continue;
+      if (a.hasAttribute(ATR_OCULTO)) return true;
+      if (emInicio && a.closest('main') && !a.closest('[role=dialog]')) return true;
+    }
+    return false;
+  }
+
+  function pausar(video) {
+    if (!video.paused) video.pause();
+  }
+
+  // Vídeo de artigo oculto não pode tocar (nem com som): pausa os que já tocam e, abaixo, os que começarem.
+  function pausarVideosOcultos() {
+    document.querySelectorAll('video, audio').forEach((video) => {
+      if (!video.paused && artigoOculto(video)) pausar(video);
+    });
+  }
+
+  // Ao sair de "/", o que era do feed continua oculto até sair do DOM (ou ser reaproveitado), por marca em cada nó.
+  // O carregador não entra: é só um indicador de carregamento, sem conteúdo de conta.
+  function congelar() {
+    const nos = new Set(artigosDoFeed());
+    document.querySelectorAll(`[${ATR_FLUXO}]`).forEach((lista) => {
+      for (const filho of lista.children) nos.add(filho);
+    });
+    for (const no of nos) {
+      filhosIniciais.set(no, [...no.children]);
+      no.setAttribute(ATR_OCULTO, '');
+      ocultos.add(no);
+    }
+    pausarVideosOcultos();
+  }
+
+  // Nó reaproveitado: nenhum dos filhos de antes continua nele (ou, se estava vazio, ganhou filhos).
+  function reaproveitado(no) {
+    const antes = filhosIniciais.get(no) || [];
+    if (antes.length === 0) return no.firstElementChild !== null;
+    return !antes.some((filho) => filho.parentElement === no);
+  }
+
+  // Fora de "/": solta o que saiu do DOM ou ganhou outro conteúdo; o resto continua oculto.
+  function manter() {
+    for (const no of ocultos) {
+      if (!no.isConnected) {
+        ocultos.delete(no);
+      } else if (reaproveitado(no)) {
+        no.removeAttribute(ATR_OCULTO);
+        ocultos.delete(no);
+      }
+    }
+  }
+
+  // Em "/" o CSS do início já cobre tudo: as marcas de saída não são mais necessárias.
+  function soltar() {
+    for (const no of ocultos) no.removeAttribute(ATR_OCULTO);
+    ocultos.clear();
   }
 
   function limpar() {
@@ -104,15 +172,20 @@
   }
 
   function reavaliar() {
+    const html = document.documentElement;
     if (location.pathname !== '/') {
+      // Primeiro oculta o que era do feed, depois desliga o bloqueio: sem quadro intermediário com o feed à mostra.
+      if (html.hasAttribute(ATR_INICIO)) congelar();
       limpar();
+      manter();
       return;
     }
-    const html = document.documentElement;
+    soltar();
     if (!html.hasAttribute(ATR_INICIO)) html.setAttribute(ATR_INICIO, '');
     reciclar();
     marcar();
     atualizarStatus();
+    pausarVideosOcultos();
   }
 
   // Mutações em rajada viram uma reavaliação só, no fim da tarefa atual.
@@ -128,6 +201,15 @@
   window.addEventListener(EVENTO_ROTA, reavaliar);
   window.addEventListener('popstate', reavaliar);
   window.addEventListener('pageshow', reavaliar);
+  // 'play' não borbulha: captura. Vídeo de artigo oculto que começa a tocar é pausado na hora.
+  document.addEventListener(
+    'play',
+    (evento) => {
+      const alvo = evento.target;
+      if (alvo && alvo.nodeType === Node.ELEMENT_NODE && artigoOculto(alvo)) pausar(alvo);
+    },
+    true,
+  );
   new MutationObserver(agendar).observe(document.documentElement, {
     childList: true,
     subtree: true,
