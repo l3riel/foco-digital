@@ -1,0 +1,2 @@
+# O tamanho e o SHA-256 dos userscripts são conferidos: nada de trocar quebra de linha.
+*.user.js -text

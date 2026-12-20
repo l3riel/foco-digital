@@ -1,0 +1,30 @@
+{
+  "name": "foco-digital",
+  "version": "0.1.1",
+  "private": true,
+  "description": "Foco Digital: extensão MV3 que tira os Reels e o feed do Instagram web, com testes locais",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "sincronizar": "node scripts/sincronizar-regras.js",
+    "pretest": "npm run sincronizar",
+    "test": "node --test \"test/unit/*.test.js\"",
+    "test:e2e": "npm run sincronizar && playwright test",
+    "test:anonimo": "npm run sincronizar && playwright test test/e2e/anonimo.spec.js",
+    "build:extensao": "node scripts/build-extensao.js",
+    "build:userscript": "node scripts/build-userscript.js",
+    "test:userscript": "playwright test -c playwright.userscript.config.js",
+    "painel": "node scripts/servir-painel.js",
+    "test:painel": "playwright test -c playwright.painel.config.js",
+    "painel:pacote": "node scripts/empacotar-painel.js",
+    "test:pacote": "npm run painel:pacote && playwright test -c playwright.pacote.config.js",
+    "icones": "node scripts/gerar-icones.js",
+    "deploy:painel": "npm run test:pacote && npx wrangler deploy",
+    "test:tudo": "npm test && npm run test:e2e"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1"
+  }
+}

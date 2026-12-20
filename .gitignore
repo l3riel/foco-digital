@@ -1,0 +1,8 @@
+node_modules/
+test-results/
+playwright-report/
+.tmp/
+extensao/_metadata/
+dist/
+.cache/
+release/
