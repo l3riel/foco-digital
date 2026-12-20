@@ -1,6 +1,6 @@
 'use strict';
 
-// Limites diários (5 stories e 30 s) com a extensão real e o Instagram simulado.
+// Limites diários (5 stories e 30 min) com a extensão real e o Instagram simulado.
 // O estado fica em chrome.storage.local; os testes o gravam e leem pelo mundo isolado do content script
 // (CDP), porque o page.clock do Playwright só mexe no mundo da página, não no do content script.
 // Como o relógio do content script é o real, os testes de tempo gravam o estado perto do limite e esperam
@@ -174,7 +174,7 @@ test.describe('Stories: 5 por dia', () => {
   });
 });
 
-test.describe('Tempo: 30 segundos por dia', () => {
+test.describe('Tempo: 30 minutos por dia', () => {
   test('o tempo esgota e o aviso cobre a rota, sem botão, e vale em qualquer rota', async ({ contexto }) => {
     const pagina = await abrir(contexto, DIRECT);
     await gravarEstado(pagina, { segundos: L.LIMITE_SEGUNDOS - 3 });
@@ -346,6 +346,8 @@ test.describe('Falhas', () => {
     const erros = [];
     pagina.on('pageerror', (e) => erros.push(e.message));
     await pagina.goto(DIRECT);
+    // Primeira gravação feita = script iniciado. Antes disso, as rotas ainda não são contadas.
+    await expect.poll(async () => Boolean(await lerEstado(pagina))).toBe(true);
     await noMundoDaExtensao(
       pagina,
       `(() => {

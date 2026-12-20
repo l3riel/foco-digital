@@ -5,7 +5,7 @@
 
 // Os dois limites ficam só aqui: o aviso, o content script e os testes leem estas constantes.
 const LIMITE_STORIES = 5;
-const LIMITE_SEGUNDOS = 30;
+const LIMITE_SEGUNDOS = 30 * 60;
 // Um tique nunca soma mais que isto: se o PC suspender, a diferença de relógio no retorno não vira tempo de uso.
 const TETO_TIQUE_SEGUNDOS = 5;
 const CHAVE_ARMAZENAMENTO = 'focoLimites';

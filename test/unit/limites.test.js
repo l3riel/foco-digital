@@ -6,9 +6,9 @@ const L = require('../../src/limites.js');
 
 const DIA = '2026-12-20';
 
-test('constantes dos limites: 5 stories e 30 segundos', () => {
+test('constantes dos limites: 5 stories e 30 minutos', () => {
   assert.equal(L.LIMITE_STORIES, 5);
-  assert.equal(L.LIMITE_SEGUNDOS, 30);
+  assert.equal(L.LIMITE_SEGUNDOS, 1800);
 });
 
 test('dataLocal usa o relógio local, não UTC', () => {
@@ -72,7 +72,7 @@ test('normalizarEstado vira estado novo com estado inválido ou corrompido', () 
 });
 
 test('normalizarEstado não deixa os segundos passarem do limite', () => {
-  const estado = L.normalizarEstado({ data: DIA, segundos: 999, stories: [], storiesBloqueado: false }, DIA);
+  const estado = L.normalizarEstado({ data: DIA, segundos: L.LIMITE_SEGUNDOS + 999, stories: [], storiesBloqueado: false }, DIA);
   assert.equal(estado.segundos, L.LIMITE_SEGUNDOS);
 });
 
@@ -121,7 +121,7 @@ test('somarSegundos soma, respeita o teto por tique e o limite', () => {
   assert.equal(estado.segundos, 1.5);
   estado = L.somarSegundos(estado, 3600); // PC suspenso: só o teto de um tique
   assert.equal(estado.segundos, 1.5 + L.TETO_TIQUE_SEGUNDOS);
-  for (let i = 0; i < 20; i++) estado = L.somarSegundos(estado, L.TETO_TIQUE_SEGUNDOS);
+  for (let i = 0; i < L.LIMITE_SEGUNDOS / L.TETO_TIQUE_SEGUNDOS; i++) estado = L.somarSegundos(estado, L.TETO_TIQUE_SEGUNDOS);
   assert.equal(estado.segundos, L.LIMITE_SEGUNDOS);
 });
 
@@ -133,8 +133,8 @@ test('somarSegundos ignora valores inválidos ou negativos', () => {
 });
 
 test('tempoEsgotado só no limite', () => {
-  assert.equal(L.tempoEsgotado({ ...L.estadoNovo(DIA), segundos: 29.9 }), false);
-  assert.equal(L.tempoEsgotado({ ...L.estadoNovo(DIA), segundos: 30 }), true);
+  assert.equal(L.tempoEsgotado({ ...L.estadoNovo(DIA), segundos: L.LIMITE_SEGUNDOS - 0.1 }), false);
+  assert.equal(L.tempoEsgotado({ ...L.estadoNovo(DIA), segundos: L.LIMITE_SEGUNDOS }), true);
 });
 
 test('bloqueioDaRota: tempo cobre qualquer rota; stories só /stories/', () => {
@@ -147,7 +147,7 @@ test('bloqueioDaRota: tempo cobre qualquer rota; stories só /stories/', () => {
   assert.equal(L.bloqueioDaRota(semStories, '/'), null);
   assert.equal(L.bloqueioDaRota(semStories, '/direct/inbox/'), null);
 
-  const semTempo = { ...livre, segundos: 30 };
+  const semTempo = { ...livre, segundos: L.LIMITE_SEGUNDOS };
   for (const rota of ['/', '/direct/inbox/', '/stories/a/1/', '/usuario/']) {
     assert.equal(L.bloqueioDaRota(semTempo, rota), 'tempo', rota);
   }

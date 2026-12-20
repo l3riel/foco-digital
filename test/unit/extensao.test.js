@@ -108,11 +108,11 @@ test('feed.js e feed.css entram no content script do instagram.js, isolados e em
   assert.equal(entrada.world, undefined, 'feed.js deve rodar no mundo isolado');
 });
 
-test('versão da extensão é 0.3.0 e a descrição cita o feed e os limites', () => {
-  assert.equal(manifest.version, '0.3.0');
+test('versão da extensão é 0.3.1 e a descrição cita o feed e os limites', () => {
+  assert.equal(manifest.version, '0.3.1');
   assert.match(manifest.description, /feed/);
   assert.match(manifest.description, /stories/);
-  assert.match(manifest.description, /30 s/);
+  assert.match(manifest.description, /30 min/);
   assert.ok(manifest.description.length <= 132, 'a Chrome Web Store limita a descrição a 132 caracteres');
 });
 
