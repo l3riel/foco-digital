@@ -14,6 +14,8 @@
     "test:e2e": "npm run sincronizar && playwright test",
     "test:anonimo": "npm run sincronizar && playwright test test/e2e/anonimo.spec.js",
     "build:extensao": "node scripts/build-extensao.js",
+    "pacote:extensao": "node scripts/empacotar-extensao.js",
+    "imagens": "npm run sincronizar && node docs/imagens/gerar.js",
     "build:userscript": "node scripts/build-userscript.js",
     "test:userscript": "playwright test -c playwright.userscript.config.js",
     "painel": "node scripts/servir-painel.js",
