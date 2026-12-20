@@ -1,0 +1,2 @@
+# Downloads servidos byte a byte: sem conversão de fim de linha.
+*.user.js -text

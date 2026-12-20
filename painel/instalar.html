@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Instalar · Foco Digital</title>
+  <meta name="description" content="Como instalar o Userscripts e o script do Foco Digital.">
+  <meta name="theme-color" content="#F6F3EE" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#111413" media="(prefers-color-scheme: dark)">
+  <meta name="apple-mobile-web-app-title" content="Foco">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icone.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="stylesheet" href="painel.css">
+  <script src="versao.js"></script>
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <symbol id="i-inicio" viewBox="0 0 24 24"><path d="M3.5 10.5 12 4l8.5 6.5"/><path d="M5.5 9v10.5h13V9"/><path d="M10 19.5v-5h4v5"/></symbol>
+    <symbol id="i-instalar" viewBox="0 0 24 24"><path d="M12 4v11"/><path d="m7.5 10.5 4.5 4.5 4.5-4.5"/><path d="M5 19.5h14"/></symbol>
+    <symbol id="i-ajustes" viewBox="0 0 24 24"><path d="M4 7h9"/><path d="M17 7h3"/><circle cx="15" cy="7" r="2"/><path d="M4 17h3"/><path d="M11 17h9"/><circle cx="9" cy="17" r="2"/></symbol>
+    <symbol id="i-seta" viewBox="0 0 24 24"><path d="m9.5 6 6 6-6 6"/></symbol>
+    <symbol id="i-copiar" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="2.5"/><path d="M15.5 8.5V6a1.5 1.5 0 0 0-1.5-1.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5"/></symbol>
+    <symbol id="i-filtro" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/></symbol>
+    <symbol id="i-direct" viewBox="0 0 24 24"><path d="M20 4 10.5 13.5"/><path d="M20 4 14 20l-3.5-6.5L4 10z"/></symbol>
+    <symbol id="i-diagnostico" viewBox="0 0 24 24"><path d="M3.5 12h4l2-5 4 10 2-5h5"/></symbol>
+    <symbol id="i-externo" viewBox="0 0 24 24"><path d="M14 5h5v5"/><path d="M19 5 11 13"/><path d="M17 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-10A1.5 1.5 0 0 1 4 18.5v-10A1.5 1.5 0 0 1 5.5 7H10"/></symbol>
+  </svg>
+  <header class="topo">
+    <a class="marca" href="./"><svg viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="112" fill="#0E5C5A"/><circle cx="256" cy="256" r="178" fill="none" stroke="#F6F3EE" stroke-opacity=".28" stroke-width="20"/><circle cx="256" cy="256" r="120" fill="none" stroke="#F6F3EE" stroke-opacity=".6" stroke-width="20"/><circle cx="256" cy="256" r="56" fill="#F6F3EE"/></svg><span>Foco Digital</span></a>
+    <nav class="navegacao" aria-label="Seções">
+      <ul>
+        <li><a href="./"><svg class="icone" aria-hidden="true"><use href="#i-inicio"/></svg><span>Início</span></a></li>
+        <li><a href="instalar.html" aria-current="page"><svg class="icone" aria-hidden="true"><use href="#i-instalar"/></svg><span>Instalar</span></a></li>
+        <li><a href="ajustes.html"><svg class="icone" aria-hidden="true"><use href="#i-ajustes"/></svg><span>Ajustes</span></a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <main>
+    <p id="aviso" class="aviso" role="status"></p>
+
+    <div class="abertura">
+      <h1>Instalar o filtro</h1>
+      <p>Uns cinco minutos, uma vez só. Tudo grátis.</p>
+    </div>
+
+    <ol class="passos">
+      <li><div>
+        <h2>Baixe o app Userscripts</h2>
+        <p>É gratuito e de código aberto. Ele roda o filtro dentro do Safari.</p>
+        <p><a class="botao" href="https://apps.apple.com/app/userscripts/id1463298887" rel="noreferrer"><svg class="icone" aria-hidden="true"><use href="#i-externo"/></svg>Userscripts na App Store</a></p>
+      </div></li>
+      <li><div>
+        <h2>Ative a extensão</h2>
+        <p class="caminho">Ajustes &gt; Apps &gt; Safari &gt; Extensões &gt; Userscripts.</p>
+        <p>No app Userscripts, escolha uma pasta (por exemplo, no iCloud Drive, com “Manter baixado”).</p>
+      </div></li>
+      <li><div>
+        <h2>Baixe o script</h2>
+        <p><a class="botao botao-primario" href="foco-digital.user.js" download="foco-digital.user.js"><svg class="icone" aria-hidden="true"><use href="#i-instalar"/></svg>Baixar foco-digital.user.js</a></p>
+        <p class="ficha">Versão <code data-versao-campo="versao">0.1.1</code> · <span data-versao-campo="bytes">8371 bytes</span> · SHA-256 <code data-versao-campo="sha-curto">11e88d486a98</code></p>
+        <p>Salve na pasta do Userscripts. Se o Safari não salvar: Compartilhar &gt; Salvar em Arquivos.</p>
+      </div></li>
+      <li><div>
+        <h2>Permita só no Instagram</h2>
+        <p>Abra www.instagram.com no Safari. No botão AA da barra, abra Userscripts e permita o script <strong>só para o Instagram</strong>. Nunca escolha “Todos os sites”.</p>
+        <p>Depois, recarregue a página.</p>
+      </div></li>
+      <li><div>
+        <h2>Teste</h2>
+        <p>Digite <code>www.instagram.com/reels/</code> e depois <code>www.instagram.com/explore/</code>: os dois devem voltar ao feed. Stories, pesquisa, mensagens e o feed continuam funcionando.</p>
+        <p class="nota">Reels incorporados no feed e no perfil não somem. A aba privada é um teste à parte.</p>
+      </div></li>
+      <li><div>
+        <h2>Ponha na Tela de Início</h2>
+        <p>Neste site, toque em Compartilhar &gt; Adicionar à Tela de Início, com <strong>“Abrir como App da Web” desligado</strong>. Assim o atalho abre no Safari, onde o filtro funciona.</p>
+      </div></li>
+    </ol>
+
+    <section class="bloco" aria-labelledby="titulo-ajuda">
+      <h2 id="titulo-ajuda">Se algo der errado</h2>
+      <div>
+        <details>
+          <summary>Abriu o app do Instagram em vez do Safari</summary>
+          <ul>
+            <li>Toque em “Safari” no canto superior esquerdo, se aparecer.</li>
+            <li>Ou copie o endereço na página Início e cole na barra do Safari.</li>
+          </ul>
+          <p class="nota">Quem decide se um link abre o app é o iOS. Os nomes dos botões mudam por versão.</p>
+        </details>
+        <details>
+          <summary>O script não aparece no Userscripts</summary>
+          <p>Confira se <code>foco-digital.user.js</code> está na pasta escolhida no app e se a pasta está baixada no aparelho. Depois atualize a lista no botão AA.</p>
+        </details>
+        <details>
+          <summary>Referências</summary>
+          <ul>
+            <li><a href="https://github.com/quoid/userscripts#usage" rel="noreferrer">Userscripts: como usar</a></li>
+            <li><a href="https://developer.apple.com/documentation/technotes/tn3155-debugging-universal-links" rel="noreferrer">Apple TN3155: links que abrem apps</a></li>
+          </ul>
+          <p class="nota">Os caminhos de Ajustes variam conforme a versão do iOS.</p>
+        </details>
+      </div>
+    </section>
+
+    <section class="bloco" aria-labelledby="titulo-diagnostico" data-diagnostico>
+      <h2 id="titulo-diagnostico">Diagnóstico do Safari (opcional)</h2>
+      <p>Uma cópia temporária do mesmo filtro que mostra um selo com o que aconteceu ao abrir Reels e Explorar. Não envia nada para lugar nenhum, não confirma que a proteção funciona e não conserta nada no iPhone. Use só se pedirem para você testar.</p>
+      <p><a class="botao" href="foco-digital-diagnostico.user.js" download="foco-digital-diagnostico.user.js"><svg class="icone" aria-hidden="true"><use href="#i-diagnostico"/></svg>Baixar foco-digital-diagnostico.user.js</a></p>
+      <p class="ficha">Versão <code>0.1.1-diag.3</code> · 14380 bytes · SHA-256 <code>ab6350e72093</code></p>
+      <details>
+        <summary>Como usar o diagnóstico</summary>
+        <ol>
+          <li>Na pasta do Userscripts, tire por enquanto só a versão anterior do Foco Digital e ponha o diagnóstico no lugar.</li>
+          <li>No Safari comum, abra o menu da página › Userscripts no Instagram. Confira a versão <code>0.1.1-diag.3</code> e a permissão só para o Instagram.</li>
+          <li>Abra <code>https://www.instagram.com/?foco-diag=1</code>. Sem selo, a execução não foi observada.</li>
+          <li>Com selo, abra <code>https://www.instagram.com/reels/?foco-diag=1</code> e depois <code>https://www.instagram.com/explore/?foco-diag=1</code>, um de cada vez.</li>
+          <li>Mande só o texto do selo, sem captura de tela e sem dados pessoais.</li>
+        </ol>
+        <p class="nota">“Chegou à raiz” confirma que a página foi para <code>/</code>. “Chegou a outra rota” não diz qual. “Ainda bloqueada após 1,5 s” só descreve o que aconteceu nesse intervalo.</p>
+        <p class="nota">Para desfazer: tire o diagnóstico, ponha de volta o script estável e abra o menu do Userscripts uma vez.</p>
+      </details>
+    </section>
+  </main>
+  <script src="painel.js"></script>
+</body>
+</html>
