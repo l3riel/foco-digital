@@ -1,0 +1,33 @@
+/* Feed inicial bloqueado (rota "/"). Tudo só vale com html[data-foco-inicio], que o feed.js põe só nessa rota.
+   Este CSS carrega no document_start: esconde os artigos antes de o feed.js rodar (sem piscada). */
+
+html[data-foco-inicio] main article:not([role=dialog] article) {
+  display: none !important;
+}
+
+/* Lista do feed colapsa: sem padding nem altura, e os filhos somem. */
+html[data-foco-inicio] [data-foco-fluxo] {
+  padding: 0 !important;
+  height: auto !important;
+  min-height: 0 !important;
+}
+
+html[data-foco-inicio] [data-foco-fluxo] > * {
+  display: none !important;
+}
+
+/* Status discreto, uma vez só (a primeira lista marcada tem data-foco-fluxo="status"). */
+html[data-foco-inicio] [data-foco-fluxo="status"]::before {
+  content: "Feed bloqueado pelo Foco Digital";
+  display: block;
+  padding: 24px 16px;
+  text-align: center;
+  font-size: 14px;
+  color: inherit;
+  opacity: 0.6;
+}
+
+/* Carregador de lotes oculto: sem ele a página para de pedir mais conteúdo. */
+html[data-foco-inicio] [data-foco-carregador] {
+  display: none !important;
+}

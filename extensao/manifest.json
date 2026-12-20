@@ -1,0 +1,28 @@
+{
+  "manifest_version": 3,
+  "name": "Foco Digital (protótipo)",
+  "version": "0.2.0",
+  "description": "Remove Reels do Instagram web e bloqueia o feed inicial.",
+  "permissions": ["declarativeNetRequest"],
+  "host_permissions": ["https://www.instagram.com/*"],
+  "declarative_net_request": {
+    "rule_resources": [
+      { "id": "reels", "enabled": true, "path": "rules/reels.json" }
+    ]
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://www.instagram.com/*"],
+      "js": ["lib/regras.js", "content/instagram.js", "content/feed.js"],
+      "css": ["content/feed.css"],
+      "run_at": "document_start"
+    },
+    {
+      "matches": ["https://www.instagram.com/*"],
+      "js": ["content/rota-pagina.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
+    }
+  ],
+  "incognito": "spanning"
+}
