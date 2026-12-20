@@ -2,7 +2,7 @@
 
 ## Objetivo
 
-Usar o Instagram **web oficial** (instagram.com, login oficial) sem Reels, sem Explorar e sem o feed inicial.
+Usar o Instagram **web oficial** (instagram.com, login oficial) sem Reels, sem Explorar e sem o feed inicial, com limite diário de Stories e de tempo.
 
 ## Regras
 
@@ -26,11 +26,13 @@ Por isso a extensão usa as duas peças: DNR para a rota direta e content script
 2. `rules/reels.json`: redireciona `main_frame` de Reels e da grade do Explorar para `https://www.instagram.com/`.
 3. `content/rota-pagina.js` (mundo MAIN): intercepta `history.pushState`/`replaceState` e avisa por evento.
 4. `content/instagram.js`: redireciona rotas internas bloqueadas para `/` e esconde só o próprio `a[href]` de Reels e Explorar, nunca o contêiner. O link volta a aparecer se o React reaproveitar o nó com uma rota liberada. Ficam intactos `/direct/`, `/p/<id>/`, `/stories/<user>/`, `/<perfil>/`, `/explore/search/` e `/explore/tags/...`.
-5. `content/feed.js` e `feed.css`: em `/`, escondem os artigos, a lista e o carregador de lotes, para a página parar de pedir conteúdo.
-6. `src/regras.js`: lógica pura das rotas, testável em Node.
+5. `content/feed.js` e `feed.css`: em `/`, escondem os artigos, a lista e o carregador de lotes, para a página parar de pedir conteúdo. Ao sair de `/`, o feed antigo continua oculto até sair do DOM.
+6. `src/limites.js` (lógica pura) e `content/limites.js` + `limites.css`: 5 Stories diferentes e 30 s de aba visível por dia. A chave do Story vem da URL (`usuario` no primeiro, sem ID; `usuario/ID` nos seguintes). O estado fica em `chrome.storage.local`, gravado sob `navigator.locks`, e as outras abas reagem por `storage.onChanged`.
+7. `src/regras.js`: lógica pura das rotas, testável em Node.
 
 ## Fora do alcance
 
 - **App nativo do Instagram:** não há como alterar o app por aqui.
 - **Janela anônima:** a extensão só roda nela se o usuário ligar "Permitir no modo anônimo".
+- **Limites entre perfis:** cada perfil do Chrome tem o próprio contador.
 - **Mudanças no HTML do Instagram:** podem exigir ajuste nos seletores.
