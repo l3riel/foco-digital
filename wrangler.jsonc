@@ -1,0 +1,10 @@
+// Cloudflare Worker só com arquivos estáticos: serve release/painel,
+// gerado por `npm run painel:pacote`. Sem código de servidor.
+{
+  "name": "foco-digital",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./release/painel",
+    "not_found_handling": "404-page"
+  }
+}
