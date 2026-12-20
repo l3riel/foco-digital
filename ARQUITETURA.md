@@ -1,0 +1,36 @@
+# Foco Digital: arquitetura e limites
+
+## Objetivo
+
+Usar o Instagram **web oficial** (instagram.com, login oficial) sem Reels, sem Explorar e sem o feed inicial.
+
+## Regras
+
+- Não pedir credenciais, não ler cookies, não coletar histórico, não alterar a conta e não enviar dados para fora.
+- Preservar o site oficial: nada de proxy, cliente alternativo ou mudança no login.
+- Testes rodam em navegador isolado (Chromium do Playwright, perfil temporário), com o Instagram simulado.
+
+## Por que uma extensão
+
+| Camada | Pega | Não pega |
+|---|---|---|
+| Bloqueio de domínio (hosts/DNS) | o site inteiro, em qualquer navegador | não distingue caminho: Reels usa o mesmo domínio do resto |
+| Extensão: regras `declarativeNetRequest` | carregamento direto de `/reels/`, `/reel/` e `/explore/` (main_frame) | navegação interna da SPA, que não faz requisição de página |
+| Extensão: content script | navegação interna (`pushState`/`popstate`), links do menu e feed | nada fora do navegador; não roda em janela anônima sem permissão |
+
+Por isso a extensão usa as duas peças: DNR para a rota direta e content script para a navegação interna.
+
+## Componentes (`extensao/`)
+
+1. `manifest.json`: MV3, ruleset estático, `host_permissions` só para o Instagram, `"incognito": "spanning"`.
+2. `rules/reels.json`: redireciona `main_frame` de Reels e da grade do Explorar para `https://www.instagram.com/`.
+3. `content/rota-pagina.js` (mundo MAIN): intercepta `history.pushState`/`replaceState` e avisa por evento.
+4. `content/instagram.js`: redireciona rotas internas bloqueadas para `/` e esconde só o próprio `a[href]` de Reels e Explorar, nunca o contêiner. O link volta a aparecer se o React reaproveitar o nó com uma rota liberada. Ficam intactos `/direct/`, `/p/<id>/`, `/stories/<user>/`, `/<perfil>/`, `/explore/search/` e `/explore/tags/...`.
+5. `content/feed.js` e `feed.css`: em `/`, escondem os artigos, a lista e o carregador de lotes, para a página parar de pedir conteúdo.
+6. `src/regras.js`: lógica pura das rotas, testável em Node.
+
+## Fora do alcance
+
+- **App nativo do Instagram:** não há como alterar o app por aqui.
+- **Janela anônima:** a extensão só roda nela se o usuário ligar "Permitir no modo anônimo".
+- **Mudanças no HTML do Instagram:** podem exigir ajuste nos seletores.
