@@ -228,3 +228,13 @@ test('formatarDuracao mostra segundos, minutos e segundos com dois dígitos', ()
     assert.equal(L.formatarDuracao(ruim), '0 s', String(ruim));
   }
 });
+
+test('formatarRelogio mostra MM:SS com dois dígitos', () => {
+  assert.equal(L.formatarRelogio(0), '00:00');
+  assert.equal(L.formatarRelogio(9), '00:09');
+  assert.equal(L.formatarRelogio(725.8), '12:05');
+  assert.equal(L.formatarRelogio(1800), '30:00');
+  for (const ruim of [-3, NaN, Infinity, undefined, null, '7']) {
+    assert.equal(L.formatarRelogio(ruim), '00:00', String(ruim));
+  }
+});

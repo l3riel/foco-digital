@@ -161,6 +161,12 @@ function formatarDuracao(segundos) {
   return `${minutos} min ${doisDigitos(resto)} s`;
 }
 
+// Relógio "MM:SS" (minutos com dois dígitos ou mais) para o cronômetro de sete segmentos.
+function formatarRelogio(segundos) {
+  const total = Number.isFinite(segundos) && segundos > 0 ? Math.floor(segundos) : 0;
+  return `${doisDigitos(Math.floor(total / 60))}:${doisDigitos(total % 60)}`;
+}
+
 const API_LIMITES = {
   LIMITE_SEGUNDOS,
   STORIES_SEGUIDOS,
@@ -184,6 +190,7 @@ const API_LIMITES = {
   tempoEsgotado,
   bloqueioDaRota,
   formatarDuracao,
+  formatarRelogio,
 };
 
 if (typeof module !== 'undefined' && module.exports) {
