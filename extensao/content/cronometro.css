@@ -1,0 +1,162 @@
+/* Cronômetro de uso do Instagram (rota "/"). O cronometro.js monta este nó fora da árvore do React
+   e o remove ao sair de "/". Fica centralizado na área do feed, sem capturar cliques.
+   Dígitos de sete segmentos (estilo visor de LED vermelho), feitos só com CSS: cada dígito tem os
+   segmentos a–g e o atributo data-foco-digito decide quais acendem. */
+
+#foco-digital-cronometro {
+  --foco-led: #ff2d2d;
+  --foco-led-apagado: rgba(255, 45, 45, 0.07);
+  position: fixed;
+  top: 38%;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2147483000;
+  box-sizing: border-box;
+  padding: 18px 26px 16px;
+  border-radius: 14px;
+  background: #0d0d0d;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.6);
+  font: 500 13px/1.3 system-ui, -apple-system, "Segoe UI", sans-serif;
+  text-align: center;
+  pointer-events: none;
+}
+
+#foco-digital-cronometro .foco-digital-cronometro__rotulo,
+#foco-digital-cronometro .foco-digital-cronometro__limite {
+  margin: 0;
+  letter-spacing: 0.04em;
+}
+
+#foco-digital-cronometro .foco-digital-cronometro__visor {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 12px 0 10px;
+  transform: skewX(-6deg);
+  filter: drop-shadow(0 0 6px rgba(255, 45, 45, 0.55));
+}
+
+#foco-digital-cronometro .foco-digital-cronometro__digito {
+  position: relative;
+  display: block;
+  width: 38px;
+  height: 68px;
+}
+
+#foco-digital-cronometro .foco-digital-cronometro__seg {
+  position: absolute;
+  display: block;
+  background: var(--foco-led-apagado);
+}
+
+/* Horizontais: a (topo), g (meio), d (base). */
+#foco-digital-cronometro .foco-digital-cronometro__seg--a,
+#foco-digital-cronometro .foco-digital-cronometro__seg--g,
+#foco-digital-cronometro .foco-digital-cronometro__seg--d {
+  left: 5px;
+  right: 5px;
+  height: 8px;
+  clip-path: polygon(4px 0, calc(100% - 4px) 0, 100% 50%, calc(100% - 4px) 100%, 4px 100%, 0 50%);
+}
+#foco-digital-cronometro .foco-digital-cronometro__seg--a { top: 0; }
+#foco-digital-cronometro .foco-digital-cronometro__seg--g { top: 30px; }
+#foco-digital-cronometro .foco-digital-cronometro__seg--d { bottom: 0; }
+
+/* Verticais: f e b (metade de cima), e e c (metade de baixo). */
+#foco-digital-cronometro .foco-digital-cronometro__seg--b,
+#foco-digital-cronometro .foco-digital-cronometro__seg--c,
+#foco-digital-cronometro .foco-digital-cronometro__seg--e,
+#foco-digital-cronometro .foco-digital-cronometro__seg--f {
+  width: 8px;
+  height: 28px;
+  clip-path: polygon(50% 0, 100% 4px, 100% calc(100% - 4px), 50% 100%, 0 calc(100% - 4px), 0 4px);
+}
+#foco-digital-cronometro .foco-digital-cronometro__seg--f { left: 0; top: 4px; }
+#foco-digital-cronometro .foco-digital-cronometro__seg--b { right: 0; top: 4px; }
+#foco-digital-cronometro .foco-digital-cronometro__seg--e { left: 0; bottom: 4px; }
+#foco-digital-cronometro .foco-digital-cronometro__seg--c { right: 0; bottom: 4px; }
+
+/* Dois pontos entre minutos e segundos. */
+#foco-digital-cronometro .foco-digital-cronometro__dois-pontos {
+  position: relative;
+  display: block;
+  width: 8px;
+  height: 68px;
+}
+#foco-digital-cronometro .foco-digital-cronometro__dois-pontos::before,
+#foco-digital-cronometro .foco-digital-cronometro__dois-pontos::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  width: 8px;
+  height: 8px;
+  background: var(--foco-led);
+}
+#foco-digital-cronometro .foco-digital-cronometro__dois-pontos::before { top: 18px; }
+#foco-digital-cronometro .foco-digital-cronometro__dois-pontos::after { bottom: 18px; }
+
+/* Segmentos acesos por dígito. */
+#foco-digital-cronometro [data-foco-digito="0"] .foco-digital-cronometro__seg--a,
+#foco-digital-cronometro [data-foco-digito="0"] .foco-digital-cronometro__seg--b,
+#foco-digital-cronometro [data-foco-digito="0"] .foco-digital-cronometro__seg--c,
+#foco-digital-cronometro [data-foco-digito="0"] .foco-digital-cronometro__seg--d,
+#foco-digital-cronometro [data-foco-digito="0"] .foco-digital-cronometro__seg--e,
+#foco-digital-cronometro [data-foco-digito="0"] .foco-digital-cronometro__seg--f,
+#foco-digital-cronometro [data-foco-digito="1"] .foco-digital-cronometro__seg--b,
+#foco-digital-cronometro [data-foco-digito="1"] .foco-digital-cronometro__seg--c,
+#foco-digital-cronometro [data-foco-digito="2"] .foco-digital-cronometro__seg--a,
+#foco-digital-cronometro [data-foco-digito="2"] .foco-digital-cronometro__seg--b,
+#foco-digital-cronometro [data-foco-digito="2"] .foco-digital-cronometro__seg--d,
+#foco-digital-cronometro [data-foco-digito="2"] .foco-digital-cronometro__seg--e,
+#foco-digital-cronometro [data-foco-digito="2"] .foco-digital-cronometro__seg--g,
+#foco-digital-cronometro [data-foco-digito="3"] .foco-digital-cronometro__seg--a,
+#foco-digital-cronometro [data-foco-digito="3"] .foco-digital-cronometro__seg--b,
+#foco-digital-cronometro [data-foco-digito="3"] .foco-digital-cronometro__seg--c,
+#foco-digital-cronometro [data-foco-digito="3"] .foco-digital-cronometro__seg--d,
+#foco-digital-cronometro [data-foco-digito="3"] .foco-digital-cronometro__seg--g,
+#foco-digital-cronometro [data-foco-digito="4"] .foco-digital-cronometro__seg--b,
+#foco-digital-cronometro [data-foco-digito="4"] .foco-digital-cronometro__seg--c,
+#foco-digital-cronometro [data-foco-digito="4"] .foco-digital-cronometro__seg--f,
+#foco-digital-cronometro [data-foco-digito="4"] .foco-digital-cronometro__seg--g,
+#foco-digital-cronometro [data-foco-digito="5"] .foco-digital-cronometro__seg--a,
+#foco-digital-cronometro [data-foco-digito="5"] .foco-digital-cronometro__seg--c,
+#foco-digital-cronometro [data-foco-digito="5"] .foco-digital-cronometro__seg--d,
+#foco-digital-cronometro [data-foco-digito="5"] .foco-digital-cronometro__seg--f,
+#foco-digital-cronometro [data-foco-digito="5"] .foco-digital-cronometro__seg--g,
+#foco-digital-cronometro [data-foco-digito="6"] .foco-digital-cronometro__seg--a,
+#foco-digital-cronometro [data-foco-digito="6"] .foco-digital-cronometro__seg--c,
+#foco-digital-cronometro [data-foco-digito="6"] .foco-digital-cronometro__seg--d,
+#foco-digital-cronometro [data-foco-digito="6"] .foco-digital-cronometro__seg--e,
+#foco-digital-cronometro [data-foco-digito="6"] .foco-digital-cronometro__seg--f,
+#foco-digital-cronometro [data-foco-digito="6"] .foco-digital-cronometro__seg--g,
+#foco-digital-cronometro [data-foco-digito="7"] .foco-digital-cronometro__seg--a,
+#foco-digital-cronometro [data-foco-digito="7"] .foco-digital-cronometro__seg--b,
+#foco-digital-cronometro [data-foco-digito="7"] .foco-digital-cronometro__seg--c,
+#foco-digital-cronometro [data-foco-digito="8"] .foco-digital-cronometro__seg--a,
+#foco-digital-cronometro [data-foco-digito="8"] .foco-digital-cronometro__seg--b,
+#foco-digital-cronometro [data-foco-digito="8"] .foco-digital-cronometro__seg--c,
+#foco-digital-cronometro [data-foco-digito="8"] .foco-digital-cronometro__seg--d,
+#foco-digital-cronometro [data-foco-digito="8"] .foco-digital-cronometro__seg--e,
+#foco-digital-cronometro [data-foco-digito="8"] .foco-digital-cronometro__seg--f,
+#foco-digital-cronometro [data-foco-digito="8"] .foco-digital-cronometro__seg--g,
+#foco-digital-cronometro [data-foco-digito="9"] .foco-digital-cronometro__seg--a,
+#foco-digital-cronometro [data-foco-digito="9"] .foco-digital-cronometro__seg--b,
+#foco-digital-cronometro [data-foco-digito="9"] .foco-digital-cronometro__seg--c,
+#foco-digital-cronometro [data-foco-digito="9"] .foco-digital-cronometro__seg--d,
+#foco-digital-cronometro [data-foco-digito="9"] .foco-digital-cronometro__seg--f,
+#foco-digital-cronometro [data-foco-digito="9"] .foco-digital-cronometro__seg--g {
+  background: var(--foco-led);
+}
+
+/* Limite do dia atingido: o visor pisca devagar. */
+#foco-digital-cronometro[data-foco-esgotado] .foco-digital-cronometro__visor {
+  animation: foco-digital-cronometro-pisca 1.2s steps(2, jump-none) infinite;
+}
+@keyframes foco-digital-cronometro-pisca {
+  50% { opacity: 0.35; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #foco-digital-cronometro[data-foco-esgotado] .foco-digital-cronometro__visor { animation: none; }
+}

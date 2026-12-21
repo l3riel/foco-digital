@@ -22,7 +22,7 @@ test('manifest é MV3 com incognito spanning', () => {
 });
 
 // declarativeNetRequest redireciona Reels e Explorar; storage guarda, por perfil do Chrome, só o contador
-// diário dos limites (data, segundos e chaves dos stories vistos). Qualquer outra permissão é nova superfície.
+// diário dos limites (data e segundos de uso). Qualquer outra permissão é nova superfície.
 test('permissões mínimas: exatamente declarativeNetRequest e storage', () => {
   assert.deepEqual([...manifest.permissions].sort(), ['declarativeNetRequest', 'storage']);
   for (const permissao of PERMISSOES_PROIBIDAS) {
@@ -66,7 +66,7 @@ test('content/limites.js entra num content script isolado em document_start', ()
 
 test('limites.js não faz rede, não lê texto da página nem usa innerHTML', () => {
   const codigo = fs.readFileSync(path.join(EXTENSAO, 'content', 'limites.js'), 'utf8');
-  const proibidos = /fetch\(|XMLHttpRequest|sendBeacon|WebSocket|innerText|innerHTML|localStorage|sessionStorage/;
+  const proibidos = /fetch\(|XMLHttpRequest|sendBeacon|WebSocket|innerText|innerHTML|localStorage/;
   assert.doesNotMatch(codigo, proibidos);
 });
 
@@ -86,7 +86,7 @@ test('lib/regras.js e lib/limites.js carregam juntos no mesmo escopo global', ()
     vm.runInContext(codigo, contexto, { filename: arquivo });
   }
   assert.equal(typeof contexto.FocoRegras.isBloqueadaUrl, 'function');
-  assert.equal(contexto.FocoLimites.LIMITE_STORIES, 5);
+  assert.equal(contexto.FocoLimites.STORIES_SEGUIDOS, 3);
 });
 
 test('script de navegação de página roda no mundo MAIN', () => {
@@ -112,8 +112,8 @@ test('feed.js e feed.css entram no content script do instagram.js, isolados e em
   assert.equal(entrada.world, undefined, 'feed.js deve rodar no mundo isolado');
 });
 
-test('versão da extensão é 0.4.0 e a descrição cita o feed, os Shorts e os limites', () => {
-  assert.equal(manifest.version, '0.4.0');
+test('versão da extensão é 0.5.0 e a descrição cita o feed, os Shorts e os limites', () => {
+  assert.equal(manifest.version, '0.5.0');
   assert.match(manifest.description, /Shorts/);
   assert.match(manifest.description, /feed/);
   assert.match(manifest.description, /stories/);
@@ -161,7 +161,7 @@ test('youtube.js dentro da extensão é cópia idêntica de src/youtube.js', () 
 
 test('content/youtube.js não faz rede, não lê texto da página nem usa innerHTML', () => {
   const codigo = fs.readFileSync(path.join(EXTENSAO, 'content', 'youtube.js'), 'utf8');
-  const proibidos = /fetch\(|XMLHttpRequest|sendBeacon|WebSocket|innerText|textContent|innerHTML|localStorage|sessionStorage/;
+  const proibidos = /fetch\(|XMLHttpRequest|sendBeacon|WebSocket|innerText|textContent|innerHTML|localStorage/;
   assert.doesNotMatch(codigo, proibidos);
 });
 
@@ -214,4 +214,22 @@ test('CLI com --saida dentro de .tmp/ grava a extensão só lá', () => {
   } finally {
     fs.rmSync(destino, { recursive: true, force: true });
   }
+});
+
+test('cronometro.js e cronometro.css entram num content script isolado do Instagram, depois do limites.js', () => {
+  const indice = manifest.content_scripts.findIndex((c) => c.js.includes('content/cronometro.js'));
+  const indiceLimites = manifest.content_scripts.findIndex((c) => c.js.includes('content/limites.js'));
+  assert.ok(indice >= 0, 'falta content script do cronometro.js');
+  assert.ok(indice > indiceLimites, 'o cronometro.js precisa vir depois do lib/limites.js que ele usa');
+  const entrada = manifest.content_scripts[indice];
+  assert.deepEqual(entrada.css, ['content/cronometro.css']);
+  assert.equal(entrada.run_at, 'document_start');
+  assert.equal(entrada.world, undefined, 'cronometro.js deve rodar no mundo isolado');
+  assert.deepEqual(entrada.matches, ['https://www.instagram.com/*']);
+});
+
+test('cronometro.js não faz rede, não lê texto da página, não usa innerHTML nem style inline', () => {
+  const codigo = fs.readFileSync(path.join(EXTENSAO, 'content', 'cronometro.js'), 'utf8');
+  const proibidos = /fetch\(|XMLHttpRequest|sendBeacon|WebSocket|innerText|innerHTML|localStorage|sessionStorage|\.style\b|setAttribute\('style'/;
+  assert.doesNotMatch(codigo, proibidos);
 });

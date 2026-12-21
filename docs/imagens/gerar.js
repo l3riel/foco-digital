@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { chromium } = require('@playwright/test');
-const { LIMITE_STORIES, LIMITE_SEGUNDOS, CHAVE_ARMAZENAMENTO, dataLocal } = require('../../src/limites.js');
+const { STORIES_SEGUIDOS, ESPERA_STORIES_SEGUNDOS, CHAVE_SEQUENCIA, LIMITE_SEGUNDOS, CHAVE_ARMAZENAMENTO, dataLocal } = require('../../src/limites.js');
 
 const PASTA = __dirname;
 const EXTENSAO = path.resolve(__dirname, '..', '..', 'extensao');
@@ -67,7 +67,7 @@ function visaoGeral() {
     caixa(430, 540, 250, 'dado', 'Contador do dia', 'só neste Chrome'),
     caixa(1125, 175, 220, 'barra', 'Volta ao início', 'Reels e Explorar'),
     caixa(1125, 385, 220, 'barra', 'Feed vazio', 'Stories e Direct ficam'),
-    caixa(1125, 510, 220, 'barra', 'Aviso na tela', `${LIMITE_STORIES} stories ou ${MINUTOS} min`),
+    caixa(1125, 510, 220, 'barra', 'Aviso na tela', `pausa em ${STORIES_SEGUIDOS} stories ou ${MINUTOS} min`),
     seta([[300, 213], [427, 213]], marca, 'endereço', [364, 213]),
     seta([[680, 213], [1122, 213]], barra, 'redireciona', [880, 213]),
     seta([[300, 383], [427, 383]], azul, 'rota nova', [364, 383]),
@@ -135,14 +135,19 @@ async function capturarAvisos() {
     cdp.on('Runtime.executionContextsCleared', () => { mundos.length = 0; });
     await cdp.send('Runtime.enable');
     const casos = [
-      ['aviso-stories', '/stories/exemplo/6/', { segundos: 60, stories: ['a', 'b', 'c', 'd', 'e'].slice(0, LIMITE_STORIES), storiesBloqueado: true }],
-      ['aviso-tempo', '/direct/inbox/', { segundos: LIMITE_SEGUNDOS, stories: [], storiesBloqueado: false }],
+      ['aviso-stories', '/stories/exemplo/6/', { segundos: 60 }, true],
+      ['aviso-tempo', '/direct/inbox/', { segundos: LIMITE_SEGUNDOS }, false],
     ];
-    for (const [nome, rota, parcial] of casos) {
+    for (const [nome, rota, parcial, comEspera] of casos) {
       await pagina.goto('https://www.instagram.com/usuario/');
       const mundo = mundos.find((m) => m.origin.startsWith('chrome-extension://'));
       const estado = { [CHAVE_ARMAZENAMENTO]: { data: dataLocal(), ...parcial } };
       await cdp.send('Runtime.evaluate', { contextId: mundo.id, awaitPromise: true, expression: `chrome.storage.local.set(${JSON.stringify(estado)})` });
+      // A espera dos stories mora no sessionStorage da aba: simula 3 stories vistos e 28 s de espera já corridos.
+      const sequencia = comEspera
+        ? { vistos: ['a/1', 'b/2', 'c/3'], fimEspera: Date.now() + (ESPERA_STORIES_SEGUNDOS - 12) * 1000, pendente: 'd/4', isenta: null }
+        : null;
+      await pagina.evaluate(([chave, valor]) => (valor ? sessionStorage.setItem(chave, JSON.stringify(valor)) : sessionStorage.removeItem(chave)), [CHAVE_SEQUENCIA, sequencia]);
       await pagina.goto(`https://www.instagram.com${rota}`);
       await pagina.getByRole('alertdialog').waitFor();
       await pagina.screenshot({ path: path.join(PASTA, `${nome}.png`) });
@@ -158,9 +163,9 @@ async function main() {
   const pagina = await navegador.newPage({ deviceScaleFactor: 2 });
   await salvarSvg(pagina, 'visao-geral', visaoGeral());
   await salvarSvg(pagina, 'antes-depois', antesDepois());
-  await salvarSvg(pagina, 'fluxo-stories', fluxo('stories', 'Limite de stories', `${LIMITE_STORIES} diferentes por dia. Rever o mesmo não gasta outro.`, [
-    ['Abrir um story', 'a URL muda a cada um'], ['Identifica o story', 'pela URL, sem ler nada'], ['Já visto hoje,', `ou dentro dos ${LIMITE_STORIES}?`],
-    ['Story abre', 'e entra na conta'], ['Aviso na tela', 'stories bloqueados'], ['Stories do dia', 'até ' + LIMITE_STORIES + ' endereços']]));
+  await salvarSvg(pagina, 'fluxo-stories', fluxo('stories', 'Pausa nos stories', `A cada ${STORIES_SEGUIDOS} stories seguidos, ${ESPERA_STORIES_SEGUNDOS} s de espera. Rever o mesmo não conta.`, [
+    ['Abrir um story', 'a URL muda a cada um'], ['Identifica o story', 'pela URL, sem ler nada'], ['Já viu ' + STORIES_SEGUIDOS + ' seguidos', 'sem sair dos stories?'],
+    ['Story abre', 'e entra na sequência'], ['Aviso na tela', `espera de ${ESPERA_STORIES_SEGUNDOS} s ou Sair`], ['Sequência da aba', 'sobrevive ao F5']]));
   await salvarSvg(pagina, 'fluxo-tempo', fluxo('tempo', 'Limite de tempo', `${MINUTOS} minutos por dia, somando todas as abas visíveis.`, [
     ['Instagram aberto', 'em aba visível'], ['Soma o tempo', 'aba escondida não conta'], ['Ainda tem tempo', `nos ${MINUTOS} minutos?`],
     ['Segue normal', 'nada aparece'], ['Aviso na tela', 'site todo bloqueado'], ['Segundos do dia', 'somados entre abas']]));
