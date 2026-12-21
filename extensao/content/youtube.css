@@ -1,0 +1,39 @@
+/* Foco Digital: tira os Shorts do YouTube. Esconde só os blocos de Shorts; o resto da página fica igual. */
+
+/* Menu lateral (aberto e recolhido) */
+ytd-guide-entry-renderer:has(a[title="Shorts"]),
+ytd-guide-entry-renderer:has(a[href^="/shorts"]),
+ytd-mini-guide-entry-renderer[aria-label="Shorts"],
+ytd-mini-guide-entry-renderer:has(a[href^="/shorts"]),
+ytd-mini-guide-entry-renderer:has(a[title="Shorts"]),
+
+/* Prateleiras de Shorts no início, nas inscrições, na busca e ao lado do vídeo */
+ytd-rich-section-renderer:has(ytd-rich-shelf-renderer[is-shorts]),
+ytd-rich-shelf-renderer[is-shorts],
+ytd-reel-shelf-renderer,
+ytd-shelf-renderer:has(a[href^="/shorts/"]),
+grid-shelf-view-model:has(a[href^="/shorts/"]),
+ytm-shorts-lockup-view-model,
+ytm-shorts-lockup-view-model-v2,
+
+/* Shorts soltos no meio das listas */
+ytd-rich-item-renderer:has(a[href^="/shorts/"]),
+ytd-video-renderer:has(a[href^="/shorts/"]),
+ytd-grid-video-renderer:has(a[href^="/shorts/"]),
+ytd-compact-video-renderer:has(a[href^="/shorts/"]),
+
+/* Aba Shorts nos canais */
+yt-tab-shape[tab-title="Shorts"],
+tp-yt-paper-tab:has(a[href$="/shorts"]),
+
+/* Versão mobile (m.youtube.com) */
+ytm-reel-shelf-renderer,
+ytm-pivot-bar-item-renderer:has(.pivot-shorts),
+ytm-rich-section-renderer:has(a[href^="/shorts/"]),
+ytm-video-with-context-renderer:has(a[href^="/shorts/"]),
+
+/* Reserva: qualquer link solto para o player de Shorts */
+a[href^="/shorts/"],
+a[href^="https://www.youtube.com/shorts/"] {
+  display: none !important;
+}

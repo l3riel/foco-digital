@@ -79,3 +79,38 @@ test('regra 2 de reels.json casa só a grade do Explorar', () => {
     assert.ok(!regex.test(url), `não deveria casar: ${url}`);
   }
 });
+
+test('youtube.json é válido e redireciona Shorts para o início, mantendo www ou m', () => {
+  const regras = carregarRegras('youtube.json');
+  validarEstrutura(regras, 'youtube.json');
+  const [regra] = regras;
+  assert.equal(regra.action.type, 'redirect');
+  assert.deepEqual(regra.condition.resourceTypes, ['main_frame']);
+  const idsInstagram = carregarRegras('reels.json').map((r) => r.id);
+  assert.ok(!idsInstagram.includes(regra.id), 'id repetido entre reels.json e youtube.json');
+
+  const regex = new RegExp(regra.condition.regexFilter, 'i');
+  const substituicao = regra.action.redirect.regexSubstitution.replace('\\1', '$1');
+  const casos = {
+    'https://www.youtube.com/shorts/abc123': 'https://www.youtube.com/',
+    'https://www.youtube.com/shorts/': 'https://www.youtube.com/',
+    'https://www.youtube.com/shorts': 'https://www.youtube.com/',
+    'https://youtube.com/shorts/abc?feature=share': 'https://youtube.com/',
+    'https://m.youtube.com/SHORTS/abc': 'https://m.youtube.com/',
+  };
+  for (const [url, esperado] of Object.entries(casos)) {
+    assert.ok(regex.test(url), `deveria casar: ${url}`);
+    // O Chrome troca só o trecho casado e mantém o resto: a regex precisa cobrir a URL inteira.
+    assert.equal(url.replace(regex, substituicao), esperado, `destino errado para ${url}`);
+  }
+  for (const url of [
+    'https://www.youtube.com/',
+    'https://www.youtube.com/watch?v=abc',
+    'https://www.youtube.com/@canal/shorts',
+    'https://www.youtube.com/shortsx',
+    'https://www.youtube.com/results?search_query=shorts',
+    'https://www.instagram.com/shorts/abc',
+  ]) {
+    assert.ok(!regex.test(url), `não deveria casar: ${url}`);
+  }
+});

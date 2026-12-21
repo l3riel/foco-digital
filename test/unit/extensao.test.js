@@ -30,8 +30,12 @@ test('permissões mínimas: exatamente declarativeNetRequest e storage', () => {
   }
 });
 
-test('host_permissions limitado ao instagram.com', () => {
-  assert.deepEqual(manifest.host_permissions, ['https://www.instagram.com/*']);
+test('host_permissions limitado ao instagram.com e ao youtube.com', () => {
+  assert.deepEqual(manifest.host_permissions, [
+    'https://www.instagram.com/*',
+    'https://www.youtube.com/*',
+    'https://m.youtube.com/*',
+  ]);
 });
 
 test('todos os arquivos referenciados pelo manifest existem', () => {
@@ -108,8 +112,9 @@ test('feed.js e feed.css entram no content script do instagram.js, isolados e em
   assert.equal(entrada.world, undefined, 'feed.js deve rodar no mundo isolado');
 });
 
-test('versão da extensão é 0.3.1 e a descrição cita o feed e os limites', () => {
-  assert.equal(manifest.version, '0.3.1');
+test('versão da extensão é 0.4.0 e a descrição cita o feed, os Shorts e os limites', () => {
+  assert.equal(manifest.version, '0.4.0');
+  assert.match(manifest.description, /Shorts/);
   assert.match(manifest.description, /feed/);
   assert.match(manifest.description, /stories/);
   assert.match(manifest.description, /30 min/);
@@ -119,6 +124,44 @@ test('versão da extensão é 0.3.1 e a descrição cita o feed e os limites', (
 test('feed.js não faz rede, não lê texto nem dados da conta e não usa style inline', () => {
   const codigo = fs.readFileSync(path.join(EXTENSAO, 'content', 'feed.js'), 'utf8');
   const proibidos = /fetch\(|XMLHttpRequest|sendBeacon|WebSocket|innerText|textContent|innerHTML|localStorage|\.style\b/;
+  assert.doesNotMatch(codigo, proibidos);
+});
+
+test('youtube.js e youtube.css entram num content script isolado só do YouTube', () => {
+  const entrada = manifest.content_scripts.find((c) => c.js.includes('content/youtube.js'));
+  assert.ok(entrada, 'falta content script do youtube.js');
+  assert.deepEqual(entrada.js, ['lib/youtube.js', 'content/youtube.js']);
+  assert.deepEqual(entrada.css, ['content/youtube.css']);
+  assert.deepEqual(entrada.matches, ['https://www.youtube.com/*', 'https://m.youtube.com/*']);
+  assert.equal(entrada.run_at, 'document_start');
+  assert.equal(entrada.world, undefined, 'youtube.js deve rodar no mundo isolado');
+});
+
+test('scripts do Instagram não carregam no YouTube', () => {
+  for (const entrada of manifest.content_scripts) {
+    if (entrada.world === 'MAIN' || entrada.js.includes('content/youtube.js')) continue;
+    assert.deepEqual(entrada.matches, ['https://www.instagram.com/*'], `${entrada.js.join(', ')} vaza para outro site`);
+  }
+});
+
+test('rota-pagina.js (mundo MAIN) roda no Instagram e no YouTube', () => {
+  const doMundoMain = manifest.content_scripts.find((c) => c.world === 'MAIN');
+  assert.deepEqual(doMundoMain.matches, [
+    'https://www.instagram.com/*',
+    'https://www.youtube.com/*',
+    'https://m.youtube.com/*',
+  ]);
+});
+
+test('youtube.js dentro da extensão é cópia idêntica de src/youtube.js', () => {
+  const origem = fs.readFileSync(path.join(RAIZ, 'src', 'youtube.js'), 'utf8');
+  const copia = fs.readFileSync(path.join(EXTENSAO, 'lib', 'youtube.js'), 'utf8');
+  assert.equal(copia, origem, 'rode `npm run sincronizar`');
+});
+
+test('content/youtube.js não faz rede, não lê texto da página nem usa innerHTML', () => {
+  const codigo = fs.readFileSync(path.join(EXTENSAO, 'content', 'youtube.js'), 'utf8');
+  const proibidos = /fetch\(|XMLHttpRequest|sendBeacon|WebSocket|innerText|textContent|innerHTML|localStorage|sessionStorage/;
   assert.doesNotMatch(codigo, proibidos);
 });
 
