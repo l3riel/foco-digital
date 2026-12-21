@@ -2,7 +2,7 @@
 
 ## Objetivo
 
-Usar o Instagram **web oficial** (instagram.com, login oficial) sem Reels, sem Explorar e sem o feed inicial, com limite diário de Stories e de tempo. No YouTube web, tirar os Shorts.
+Usar o Instagram **web oficial** (instagram.com, login oficial) sem Reels, sem Explorar e sem o feed inicial, com pausa a cada 3 Stories seguidos e limite diário de tempo. No YouTube web, tirar os Shorts.
 
 ## Regras
 
@@ -27,7 +27,8 @@ Por isso a extensão usa as duas peças: DNR para a rota direta e content script
 3. `content/rota-pagina.js` (mundo MAIN, nos dois sites): intercepta `history.pushState`/`replaceState` e avisa por evento.
 4. `content/instagram.js`: redireciona rotas internas bloqueadas para `/` e esconde só o próprio `a[href]` de Reels e Explorar, nunca o contêiner. O link volta a aparecer se o React reaproveitar o nó com uma rota liberada. Ficam intactos `/direct/`, `/p/<id>/`, `/stories/<user>/`, `/<perfil>/`, `/explore/search/` e `/explore/tags/...`.
 5. `content/feed.js` e `feed.css`: em `/`, escondem os artigos, a lista e o carregador de lotes, para a página parar de pedir conteúdo. Ao sair de `/`, o feed antigo continua oculto até sair do DOM.
-6. `src/limites.js` (lógica pura) e `content/limites.js` + `limites.css`: 5 Stories diferentes e 30 min de aba visível por dia. A chave do Story vem da URL (`usuario` no primeiro, sem ID; `usuario/ID` nos seguintes). O estado fica em `chrome.storage.local`, gravado sob `navigator.locks`, e as outras abas reagem por `storage.onChanged`.
+6. `src/limites.js` (lógica pura) e `content/limites.js` + `limites.css`: 30 min de aba visível por dia e pausa nos Stories: ao abrir o 4º Story diferente em sequência, um aviso com contagem de 40 s ("Continuar" só libera no fim; "Sair" vai para `/`). A chave do Story vem da URL (`usuario` no primeiro, sem ID; `usuario/ID` nos seguintes). A sequência e o fim da espera ficam no `sessionStorage` da aba (F5 não zera; sair de `/stories/` zera). O estado diário (data e segundos) fica em `chrome.storage.local`, gravado sob `navigator.locks`, e as outras abas reagem por `storage.onChanged`. O tempo esgotado tem prioridade sobre a pausa.
+   - `content/cronometro.js` + `cronometro.css`: em `/`, mostra o tempo de hoje num visor "MM:SS" de sete segmentos feito só com CSS, montado em `document.documentElement` (fora do React). Lê `segundos` do armazenamento e avança sozinho segundo a segundo com a aba visível (até 6 s além do último valor gravado, que chega a cada 5 s). Usa o `FocoLimites` da entrada do `limites.js`, que vem antes no manifest: carregar `lib/limites.js` de novo repetiria os `const` globais.
 7. `src/regras.js`: lógica pura das rotas, testável em Node.
 8. YouTube, numa entrada própria do manifest (os scripts do Instagram não carregam lá):
    - `rules/youtube.json`: redireciona `main_frame` de `/shorts` e `/shorts/<id>` para o início, mantendo `www` ou `m`. A regex cobre a URL inteira porque o `regexSubstitution` troca só o trecho casado.
