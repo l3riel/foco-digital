@@ -143,11 +143,12 @@ async function capturarAvisos() {
       const mundo = mundos.find((m) => m.origin.startsWith('chrome-extension://'));
       const estado = { [CHAVE_ARMAZENAMENTO]: { data: dataLocal(), ...parcial } };
       await cdp.send('Runtime.evaluate', { contextId: mundo.id, awaitPromise: true, expression: `chrome.storage.local.set(${JSON.stringify(estado)})` });
-      // A espera dos stories mora no sessionStorage da aba: simula 3 stories vistos e 28 s de espera já corridos.
+      // A espera dos stories mora em chrome.storage.local: simula 3 stories vistos e 28 s de espera já corridos.
       const sequencia = comEspera
-        ? { vistos: ['a/1', 'b/2', 'c/3'], fimEspera: Date.now() + (ESPERA_STORIES_SEGUNDOS - 12) * 1000, pendente: 'd/4', isenta: null }
+        ? { vistos: ['a/1', 'b/2', 'c/3'], fimEspera: Date.now() + (ESPERA_STORIES_SEGUNDOS - 12) * 1000, pendente: 'd/4', isenta: null, ultimoVisto: Date.now() }
         : null;
-      await pagina.evaluate(([chave, valor]) => (valor ? sessionStorage.setItem(chave, JSON.stringify(valor)) : sessionStorage.removeItem(chave)), [CHAVE_SEQUENCIA, sequencia]);
+      const gravacao = sequencia ? `chrome.storage.local.set(${JSON.stringify({ [CHAVE_SEQUENCIA]: sequencia })})` : `chrome.storage.local.remove('${CHAVE_SEQUENCIA}')`;
+      await cdp.send('Runtime.evaluate', { contextId: mundo.id, awaitPromise: true, expression: gravacao });
       await pagina.goto(`https://www.instagram.com${rota}`);
       await pagina.getByRole('alertdialog').waitFor();
       await pagina.screenshot({ path: path.join(PASTA, `${nome}.png`) });
