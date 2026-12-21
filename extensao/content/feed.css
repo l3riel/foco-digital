@@ -16,6 +16,11 @@ html[data-foco-inicio] [data-foco-fluxo] > * {
   display: none !important;
 }
 
+/* Âncora do cronômetro (cronometro.css): ele se posiciona logo abaixo deste status, na coluna do feed. */
+html[data-foco-inicio] [data-foco-fluxo="status"] {
+  anchor-name: --foco-status;
+}
+
 /* Status discreto, uma vez só (a primeira lista marcada tem data-foco-fluxo="status"). */
 html[data-foco-inicio] [data-foco-fluxo="status"]::before {
   content: "Feed bloqueado pelo Foco Digital";
