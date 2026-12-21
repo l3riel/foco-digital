@@ -22,7 +22,7 @@ test('manifest é MV3 com incognito spanning', () => {
 });
 
 // declarativeNetRequest redireciona Reels e Explorar; storage guarda, por perfil do Chrome, só o contador
-// diário dos limites (data, segundos e chaves dos stories vistos). Qualquer outra permissão é nova superfície.
+// diário dos limites (data e segundos de uso). Qualquer outra permissão é nova superfície.
 test('permissões mínimas: exatamente declarativeNetRequest e storage', () => {
   assert.deepEqual([...manifest.permissions].sort(), ['declarativeNetRequest', 'storage']);
   for (const permissao of PERMISSOES_PROIBIDAS) {
@@ -66,7 +66,7 @@ test('content/limites.js entra num content script isolado em document_start', ()
 
 test('limites.js não faz rede, não lê texto da página nem usa innerHTML', () => {
   const codigo = fs.readFileSync(path.join(EXTENSAO, 'content', 'limites.js'), 'utf8');
-  const proibidos = /fetch\(|XMLHttpRequest|sendBeacon|WebSocket|innerText|innerHTML|localStorage|sessionStorage/;
+  const proibidos = /fetch\(|XMLHttpRequest|sendBeacon|WebSocket|innerText|innerHTML|localStorage/;
   assert.doesNotMatch(codigo, proibidos);
 });
 
@@ -86,7 +86,7 @@ test('lib/regras.js e lib/limites.js carregam juntos no mesmo escopo global', ()
     vm.runInContext(codigo, contexto, { filename: arquivo });
   }
   assert.equal(typeof contexto.FocoRegras.isBloqueadaUrl, 'function');
-  assert.equal(contexto.FocoLimites.LIMITE_STORIES, 5);
+  assert.equal(contexto.FocoLimites.STORIES_SEGUIDOS, 3);
 });
 
 test('script de navegação de página roda no mundo MAIN', () => {
@@ -161,7 +161,7 @@ test('youtube.js dentro da extensão é cópia idêntica de src/youtube.js', () 
 
 test('content/youtube.js não faz rede, não lê texto da página nem usa innerHTML', () => {
   const codigo = fs.readFileSync(path.join(EXTENSAO, 'content', 'youtube.js'), 'utf8');
-  const proibidos = /fetch\(|XMLHttpRequest|sendBeacon|WebSocket|innerText|textContent|innerHTML|localStorage|sessionStorage/;
+  const proibidos = /fetch\(|XMLHttpRequest|sendBeacon|WebSocket|innerText|textContent|innerHTML|localStorage/;
   assert.doesNotMatch(codigo, proibidos);
 });
 

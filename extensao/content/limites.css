@@ -42,6 +42,22 @@ html[data-foco-aviso] {
   color: inherit;
 }
 
+#foco-digital-aviso .foco-digital-aviso__espera {
+  display: block;
+  margin: 0 0 24px;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: inherit;
+}
+
+#foco-digital-aviso .foco-digital-aviso__botoes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+
 #foco-digital-aviso .foco-digital-aviso__botao {
   display: inline-block;
   padding: 12px 24px;
@@ -53,6 +69,17 @@ html[data-foco-aviso] {
   font-size: 16px;
   font-weight: 600;
   cursor: pointer;
+}
+
+#foco-digital-aviso .foco-digital-aviso__botao--secundario {
+  border: 2px solid #111111;
+  background: transparent;
+  color: #111111;
+}
+
+#foco-digital-aviso .foco-digital-aviso__botao:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 #foco-digital-aviso .foco-digital-aviso__botao:focus-visible,
@@ -70,6 +97,12 @@ html[data-foco-aviso] {
   #foco-digital-aviso .foco-digital-aviso__botao {
     background: #f2f2f2;
     color: #111111;
+  }
+
+  #foco-digital-aviso .foco-digital-aviso__botao--secundario {
+    border-color: #f2f2f2;
+    background: transparent;
+    color: #f2f2f2;
   }
 
   #foco-digital-aviso .foco-digital-aviso__botao:focus-visible,

@@ -1,6 +1,7 @@
-// Content script isolado: limites diários no Instagram web (stories e tempo de uso).
+// Content script isolado: limite diário de tempo e pausa nos stories do Instagram web.
 // A lógica pura está em lib/limites.js (FocoLimites). Aqui ficam o armazenamento, o relógio e o aviso.
-// O estado (data, segundos e chaves dos stories do dia) mora em chrome.storage.local, por perfil do Chrome.
+// O estado diário (data e segundos de uso) mora em chrome.storage.local, por perfil do Chrome.
+// A sequência de stories e o fim da espera moram no sessionStorage da aba: o F5 não zera nem pula a espera.
 // Não lê textos nem dados da conta, não usa rede e só olha a URL e se a aba está visível.
 (() => {
   const L = globalThis.FocoLimites;
@@ -10,6 +11,7 @@
   const TRAVA = 'foco-digital-limites';
   const ID_AVISO = 'foco-digital-aviso';
   const ATRIBUTO_AVISO = 'data-foco-aviso';
+  const URL_SAIDA = 'https://www.instagram.com/';
   const INTERVALO_MS = 1000;
   const INTERVALO_GRAVACAO_MS = 5000;
   const ESPERA_FALHA_MS = 10000;
@@ -22,6 +24,7 @@
   ];
 
   let estado = L.estadoNovo();
+  let sequencia = L.sequenciaNova(); // stories seguidos desta aba e fim da espera (espelho do sessionStorage)
   let pendente = 0; // segundos contados nesta aba e ainda não gravados
   let ultimoRelogio = null; // Date.now() do último tique enquanto a aba esteve visível
   let proximaGravacao = 0;
@@ -32,7 +35,9 @@
   let ultimaUrl = location.href;
 
   let aviso = null;
-  let botao = null;
+  let botao = null; // botão "Sair" do aviso de stories
+  let botaoContinuar = null;
+  let rotuloEspera = null;
   let tipoAberto = null;
   let refocando = false;
 
@@ -178,24 +183,45 @@
 
   // --- Rotas e stories ---
 
-  async function registrarStory(chave) {
-    const resultado = await tentar((atual) => {
-      const r = L.registrarStory(atual, chave);
-      return { estado: r.estado };
-    });
-    // Sem armazenamento, o limite continua valendo na memória desta aba.
-    estado = resultado ? resultado.estado : L.registrarStory(estado, chave).estado;
-    reavaliar();
+  // A sequência vive no sessionStorage (por aba, sobrevive ao F5). Sem ele, segue só na memória.
+  function lerSequencia() {
+    try {
+      const bruto = sessionStorage.getItem(L.CHAVE_SEQUENCIA);
+      sequencia = L.normalizarSequencia(bruto === null ? null : JSON.parse(bruto), Date.now());
+    } catch {
+      sequencia = L.normalizarSequencia(sequencia, Date.now());
+    }
+  }
+
+  function gravarSequencia() {
+    try {
+      sessionStorage.setItem(L.CHAVE_SEQUENCIA, JSON.stringify(sequencia));
+    } catch {
+      // sem sessionStorage, a sequência fica só na memória desta página
+    }
   }
 
   function tratarRota() {
     ultimaUrl = location.href;
     if (encerrado || !carregado) return;
+    if (visivel()) {
+      lerSequencia();
+      const nova = L.avancarSequencia(sequencia, location.href, Date.now());
+      if (nova !== sequencia) {
+        sequencia = nova;
+        gravarSequencia();
+      }
+    }
     reavaliar();
-    const chave = L.chaveStory(location.href);
-    if (chave === null || !visivel()) return;
-    if (estado.storiesBloqueado || estado.stories.includes(chave)) return; // repetido não conta; bloqueado não grava
-    registrarStory(chave);
+  }
+
+  function continuarStories() {
+    lerSequencia();
+    const nova = L.liberarStories(sequencia, Date.now());
+    if (nova === sequencia) return; // ainda dentro da espera
+    sequencia = nova;
+    gravarSequencia();
+    reavaliar();
   }
 
   // --- Aviso ---
@@ -203,7 +229,7 @@
   function criarAviso(tipo) {
     const texto = tipo === 'tempo'
       ? ['Seu tempo de Instagram de hoje acabou', 'O Instagram volta a abrir amanhã.']
-      : [`Você já viu ${L.LIMITE_STORIES} stories hoje`, 'Os stories voltam amanhã.'];
+      : [`Você já viu ${L.STORIES_SEGUIDOS} stories seguidos`, 'Tem certeza que quer continuar?'];
 
     const raiz = document.createElement('div');
     raiz.id = ID_AVISO;
@@ -227,16 +253,35 @@
     caixa.append(titulo, descricao);
 
     botao = null;
+    botaoContinuar = null;
+    rotuloEspera = null;
     if (tipo === 'stories') {
+      rotuloEspera = document.createElement('p');
+      rotuloEspera.className = 'foco-digital-aviso__espera';
+      rotuloEspera.setAttribute('role', 'timer');
+
+      const botoes = document.createElement('div');
+      botoes.className = 'foco-digital-aviso__botoes';
       botao = document.createElement('button');
       botao.type = 'button';
       botao.className = 'foco-digital-aviso__botao';
-      botao.textContent = 'Voltar ao início';
+      botao.textContent = 'Sair';
       botao.addEventListener('click', (evento) => {
         evento.stopPropagation();
-        location.assign('/');
+        location.assign(URL_SAIDA);
       });
-      caixa.append(botao);
+      botaoContinuar = document.createElement('button');
+      botaoContinuar.type = 'button';
+      botaoContinuar.className = 'foco-digital-aviso__botao foco-digital-aviso__botao--secundario';
+      botaoContinuar.textContent = 'Continuar';
+      botaoContinuar.disabled = true;
+      botaoContinuar.addEventListener('click', (evento) => {
+        evento.stopPropagation();
+        continuarStories();
+      });
+      botoes.append(botao, botaoContinuar);
+      caixa.append(rotuloEspera, botoes);
+      atualizarEspera();
     }
     raiz.append(caixa);
 
@@ -247,11 +292,35 @@
     return raiz;
   }
 
+  // Contagem regressiva visível; o "Continuar" só habilita quando ela chega a zero.
+  function atualizarEspera() {
+    if (!rotuloEspera || !botaoContinuar) return;
+    const restante = L.esperaRestante(sequencia, Date.now());
+    const texto = restante > 0 ? `Aguarde ${restante} s para continuar` : 'Você já pode continuar';
+    if (rotuloEspera.textContent !== texto) rotuloEspera.textContent = texto;
+    const habilitar = restante === 0;
+    if (botaoContinuar.disabled === habilitar) botaoContinuar.disabled = !habilitar;
+  }
+
   function focarAviso() {
     if (!aviso || refocando) return;
     refocando = true;
     try {
       (botao || aviso).focus({ preventScroll: true });
+    } finally {
+      refocando = false;
+    }
+  }
+
+  // Tab e Shift+Tab giram só entre os botões habilitados do aviso (o "Continuar" entra quando libera).
+  function girarFoco(inverso) {
+    const alvos = [botao, botaoContinuar].filter((b) => b && !b.disabled);
+    if (alvos.length < 2) return focarAviso();
+    const i = alvos.indexOf(document.activeElement);
+    const proximo = alvos[(i + (inverso ? alvos.length - 1 : 1) + (i < 0 ? 1 : 0)) % alvos.length];
+    refocando = true;
+    try {
+      proximo.focus({ preventScroll: true });
     } finally {
       refocando = false;
     }
@@ -271,7 +340,7 @@
       evento.stopImmediatePropagation();
       if (evento.key === 'Tab') {
         evento.preventDefault();
-        focarAviso(); // foco preso: o único elemento focável é o do aviso
+        if (evento.type === 'keydown') girarFoco(evento.shiftKey); // foco preso: só os botões do aviso são focáveis
       } else if (!(dentro && (evento.key === 'Enter' || evento.key === ' '))) {
         evento.preventDefault();
       }
@@ -333,15 +402,18 @@
     aviso.remove();
     aviso = null;
     botao = null;
+    botaoContinuar = null;
+    rotuloEspera = null;
     tipoAberto = null;
     document.documentElement.removeAttribute(ATRIBUTO_AVISO);
   }
 
   function reavaliar() {
     if (encerrado) return;
-    const tipo = L.bloqueioDaRota(estadoEfetivo(), location.href);
+    const tipo = L.bloqueioDaRota(estadoEfetivo(), location.href, sequencia);
     if (tipo) abrirAviso(tipo);
     else fecharAviso();
+    atualizarEspera();
   }
 
   // Aviso fora da árvore do React, mas a página ainda pode mexer em <html>: o observador o recoloca.
@@ -364,7 +436,6 @@
     if (encerrado || area !== 'local' || !mudancas[L.CHAVE_ARMAZENAMENTO]) return;
     estado = L.normalizarEstado(mudancas[L.CHAVE_ARMAZENAMENTO].newValue, L.dataLocal());
     reavaliar();
-    tratarRota();
   }
 
   async function iniciar() {
@@ -382,8 +453,8 @@
     }
     if (document.documentElement) vigiarAviso();
     await lerArmazenado();
+    lerSequencia();
     carregado = true;
-    reavaliar();
     tratarRota();
     iniciarRelogio();
   }

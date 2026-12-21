@@ -1,11 +1,16 @@
 'use strict';
 
-// Lógica pura dos limites diários (stories e tempo), sem DOM nem APIs de extensão.
+// Lógica pura dos limites (tempo diário e pausa nos stories), sem DOM nem APIs de extensão.
 // Roda no Node (testes) e como content script (copiado para extensao/lib/ por scripts/sincronizar-regras.js).
 
-// Os dois limites ficam só aqui: o aviso, o content script e os testes leem estas constantes.
-const LIMITE_STORIES = 5;
+// Os limites ficam só aqui: o aviso, o content script e os testes leem estas constantes.
 const LIMITE_SEGUNDOS = 30 * 60;
+// Pausa nos stories: ao tentar abrir o próximo depois de STORIES_SEGUIDOS diferentes em sequência,
+// o aviso segura o usuário por ESPERA_STORIES_SEGUNDOS antes de liberar o "Continuar".
+const STORIES_SEGUIDOS = 3;
+const ESPERA_STORIES_SEGUNDOS = 40;
+// Onde o content script guarda a sequência de stories da aba (sessionStorage, por aba e sobrevive ao F5).
+const CHAVE_SEQUENCIA = 'focoStoriesSequencia';
 // Um tique nunca soma mais que isto: se o PC suspender, a diferença de relógio no retorno não vira tempo de uso.
 const TETO_TIQUE_SEGUNDOS = 5;
 const CHAVE_ARMAZENAMENTO = 'focoLimites';
@@ -22,9 +27,9 @@ function dataLocal(data = new Date()) {
   return `${data.getFullYear()}-${doisDigitos(data.getMonth() + 1)}-${doisDigitos(data.getDate())}`;
 }
 
-// Só o necessário: o dia, os segundos usados, as chaves dos stories vistos e se o 6º já foi barrado.
+// Só o necessário: o dia e os segundos usados. Não há mais limite diário de stories.
 function estadoNovo(dia = dataLocal()) {
-  return { data: dia, segundos: 0, stories: [], storiesBloqueado: false };
+  return { data: dia, segundos: 0 };
 }
 
 function estadoValido(estado, dia) {
@@ -34,24 +39,16 @@ function estadoValido(estado, dia) {
     estado.data === dia &&
     typeof estado.segundos === 'number' &&
     Number.isFinite(estado.segundos) &&
-    estado.segundos >= 0 &&
-    Array.isArray(estado.stories) &&
-    estado.stories.length <= LIMITE_STORIES &&
-    estado.stories.every((chave) => typeof chave === 'string' && chave !== '') &&
-    new Set(estado.stories).size === estado.stories.length &&
-    typeof estado.storiesBloqueado === 'boolean'
+    estado.segundos >= 0
   );
 }
 
 // Estado do dia `dia`: o guardado, se for deste dia e íntegro; senão, um estado novo (virada de data ou corrompido).
+// Estado antigo, gravado quando ainda havia limite de stories (campos `stories` e `storiesBloqueado`), migra
+// sem perder os segundos: os campos extras são descartados.
 function normalizarEstado(bruto, dia = dataLocal()) {
   if (!estadoValido(bruto, dia)) return estadoNovo(dia);
-  return {
-    data: bruto.data,
-    segundos: Math.min(bruto.segundos, LIMITE_SEGUNDOS),
-    stories: [...bruto.stories],
-    storiesBloqueado: bruto.storiesBloqueado,
-  };
+  return { data: bruto.data, segundos: Math.min(bruto.segundos, LIMITE_SEGUNDOS) };
 }
 
 function caminhoParaLimites(url) {
@@ -82,15 +79,59 @@ function chaveStory(url) {
   return partes[2] ? `${dono}/${partes[2]}` : dono;
 }
 
-// Registra a visualização. Devolve { estado, permitido }.
-// Repetido não conta de novo; o 6º diferente não entra e marca o dia como bloqueado para stories.
-function registrarStory(estado, chave) {
-  if (estado.storiesBloqueado) return { estado, permitido: false };
-  if (estado.stories.includes(chave)) return { estado, permitido: true };
-  if (estado.stories.length >= LIMITE_STORIES) {
-    return { estado: { ...estado, storiesBloqueado: true }, permitido: false };
+// --- Sequência de stories (por aba, fora do estado diário) ---
+// { vistos: chaves diferentes vistas em sequência, fimEspera: instante (ms) em que o "Continuar" libera
+//   ou null sem aviso, pendente: o story que disparou o aviso, isenta: o story liberado, que não conta no próximo lote }.
+
+function sequenciaNova() {
+  return { vistos: [], fimEspera: null, pendente: null, isenta: null };
+}
+
+const chaveOuNula = (v) => (typeof v === 'string' && v !== '' ? v : null);
+
+// Sequência guardada, se íntegra; senão, uma nova. `agora` (ms) limita o fim da espera a ESPERA_STORIES_SEGUNDOS
+// à frente: relógio mexido para trás não alonga a espera.
+function normalizarSequencia(bruto, agora = Date.now()) {
+  if (bruto === null || typeof bruto !== 'object' || !Array.isArray(bruto.vistos)) return sequenciaNova();
+  const vistos = [...new Set(bruto.vistos.filter((c) => chaveOuNula(c) !== null))].slice(0, STORIES_SEGUIDOS);
+  let fimEspera = null;
+  if (typeof bruto.fimEspera === 'number' && Number.isFinite(bruto.fimEspera)) {
+    fimEspera = Math.min(bruto.fimEspera, agora + ESPERA_STORIES_SEGUNDOS * 1000);
   }
-  return { estado: { ...estado, stories: [...estado.stories, chave] }, permitido: true };
+  return { vistos, fimEspera, pendente: chaveOuNula(bruto.pendente), isenta: chaveOuNula(bruto.isenta) };
+}
+
+// Registra o story aberto. Repetido ou isento não conta; com aviso aberto nada muda.
+// Ao tentar o (STORIES_SEGUIDOS + 1)º diferente, abre a espera.
+function registrarStory(seq, chave, agora = Date.now()) {
+  if (seq.fimEspera !== null || chave === seq.isenta || seq.vistos.includes(chave)) return seq;
+  if (seq.vistos.length >= STORIES_SEGUIDOS) {
+    return { ...seq, fimEspera: agora + ESPERA_STORIES_SEGUNDOS * 1000, pendente: chave };
+  }
+  return { ...seq, vistos: [...seq.vistos, chave] };
+}
+
+// Aplica a rota atual à sequência: fora de /stories/ ela zera; /stories/ sem usuário não muda nada.
+function avancarSequencia(seq, url, agora = Date.now()) {
+  if (!ehRotaStories(url)) return sequenciaNova();
+  const chave = chaveStory(url);
+  return chave === null ? seq : registrarStory(seq, chave, agora);
+}
+
+// Segundos inteiros que faltam para liberar o "Continuar"; 0 quando já liberou ou não há espera.
+function esperaRestante(seq, agora = Date.now()) {
+  if (seq.fimEspera === null) return 0;
+  return Math.max(0, Math.ceil((seq.fimEspera - agora) / 1000));
+}
+
+function storiesEmEspera(seq) {
+  return seq.fimEspera !== null;
+}
+
+// "Continuar": só vale depois da espera. Zera a contagem e deixa o story pendente passar sem contar.
+function liberarStories(seq, agora = Date.now()) {
+  if (seq.fimEspera === null || esperaRestante(seq, agora) > 0) return seq;
+  return { vistos: [], fimEspera: null, pendente: null, isenta: seq.pendente };
 }
 
 // Soma segundos de uso, com teto por tique e sem passar do limite. Valor inválido ou negativo não soma.
@@ -103,20 +144,18 @@ function tempoEsgotado(estado) {
   return estado.segundos >= LIMITE_SEGUNDOS;
 }
 
-function storiesBloqueado(estado) {
-  return estado.storiesBloqueado === true;
-}
-
-// Qual aviso cobre esta rota agora: 'tempo' (qualquer rota), 'stories' (só /stories/) ou null.
-function bloqueioDaRota(estado, url) {
+// Qual aviso cobre esta rota agora: 'tempo' (qualquer rota, tem prioridade), 'stories' (só /stories/) ou null.
+function bloqueioDaRota(estado, url, seq = sequenciaNova()) {
   if (tempoEsgotado(estado)) return 'tempo';
-  if (storiesBloqueado(estado) && ehRotaStories(url)) return 'stories';
+  if (storiesEmEspera(seq) && ehRotaStories(url)) return 'stories';
   return null;
 }
 
 const API_LIMITES = {
-  LIMITE_STORIES,
   LIMITE_SEGUNDOS,
+  STORIES_SEGUIDOS,
+  ESPERA_STORIES_SEGUNDOS,
+  CHAVE_SEQUENCIA,
   TETO_TIQUE_SEGUNDOS,
   CHAVE_ARMAZENAMENTO,
   dataLocal,
@@ -124,10 +163,15 @@ const API_LIMITES = {
   normalizarEstado,
   ehRotaStories,
   chaveStory,
+  sequenciaNova,
+  normalizarSequencia,
   registrarStory,
+  avancarSequencia,
+  esperaRestante,
+  storiesEmEspera,
+  liberarStories,
   somarSegundos,
   tempoEsgotado,
-  storiesBloqueado,
   bloqueioDaRota,
 };
 
