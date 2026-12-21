@@ -215,3 +215,21 @@ test('CLI com --saida dentro de .tmp/ grava a extensão só lá', () => {
     fs.rmSync(destino, { recursive: true, force: true });
   }
 });
+
+test('cronometro.js e cronometro.css entram num content script isolado do Instagram, depois do limites.js', () => {
+  const indice = manifest.content_scripts.findIndex((c) => c.js.includes('content/cronometro.js'));
+  const indiceLimites = manifest.content_scripts.findIndex((c) => c.js.includes('content/limites.js'));
+  assert.ok(indice >= 0, 'falta content script do cronometro.js');
+  assert.ok(indice > indiceLimites, 'o cronometro.js precisa vir depois do lib/limites.js que ele usa');
+  const entrada = manifest.content_scripts[indice];
+  assert.deepEqual(entrada.css, ['content/cronometro.css']);
+  assert.equal(entrada.run_at, 'document_start');
+  assert.equal(entrada.world, undefined, 'cronometro.js deve rodar no mundo isolado');
+  assert.deepEqual(entrada.matches, ['https://www.instagram.com/*']);
+});
+
+test('cronometro.js não faz rede, não lê texto da página, não usa innerHTML nem style inline', () => {
+  const codigo = fs.readFileSync(path.join(EXTENSAO, 'content', 'cronometro.js'), 'utf8');
+  const proibidos = /fetch\(|XMLHttpRequest|sendBeacon|WebSocket|innerText|innerHTML|localStorage|sessionStorage|\.style\b|setAttribute\('style'/;
+  assert.doesNotMatch(codigo, proibidos);
+});

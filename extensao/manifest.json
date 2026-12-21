@@ -29,6 +29,12 @@
       "run_at": "document_start"
     },
     {
+      "matches": ["https://www.instagram.com/*"],
+      "js": ["content/cronometro.js"],
+      "css": ["content/cronometro.css"],
+      "run_at": "document_start"
+    },
+    {
       "matches": ["https://www.youtube.com/*", "https://m.youtube.com/*"],
       "js": ["lib/youtube.js", "content/youtube.js"],
       "css": ["content/youtube.css"],

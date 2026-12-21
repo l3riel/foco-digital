@@ -1,0 +1,59 @@
+/* Cronômetro de uso do Instagram (rota "/"). O cronometro.js monta este nó fora da árvore do React
+   e o remove ao sair de "/". Fica centralizado na área do feed, sem capturar cliques. */
+
+#foco-digital-cronometro {
+  position: fixed;
+  top: 40%;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2147483000;
+  width: min(320px, 80vw);
+  box-sizing: border-box;
+  padding: 16px 20px;
+  border-radius: 12px;
+  background: rgba(20, 20, 20, 0.88);
+  color: #fff;
+  font: 500 15px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+  text-align: center;
+  pointer-events: none;
+}
+
+#foco-digital-cronometro .foco-digital-cronometro__texto {
+  margin: 0 0 12px;
+}
+
+#foco-digital-cronometro .foco-digital-cronometro__trilho {
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.25);
+  overflow: hidden;
+}
+
+#foco-digital-cronometro .foco-digital-cronometro__barra {
+  height: 100%;
+  width: 0;
+  border-radius: 3px;
+  background: #fff;
+}
+
+/* Largura da barra por atributo (sem style inline), de 5 em 5%. */
+#foco-digital-cronometro [data-foco-progresso="5"] { width: 5%; }
+#foco-digital-cronometro [data-foco-progresso="10"] { width: 10%; }
+#foco-digital-cronometro [data-foco-progresso="15"] { width: 15%; }
+#foco-digital-cronometro [data-foco-progresso="20"] { width: 20%; }
+#foco-digital-cronometro [data-foco-progresso="25"] { width: 25%; }
+#foco-digital-cronometro [data-foco-progresso="30"] { width: 30%; }
+#foco-digital-cronometro [data-foco-progresso="35"] { width: 35%; }
+#foco-digital-cronometro [data-foco-progresso="40"] { width: 40%; }
+#foco-digital-cronometro [data-foco-progresso="45"] { width: 45%; }
+#foco-digital-cronometro [data-foco-progresso="50"] { width: 50%; }
+#foco-digital-cronometro [data-foco-progresso="55"] { width: 55%; }
+#foco-digital-cronometro [data-foco-progresso="60"] { width: 60%; }
+#foco-digital-cronometro [data-foco-progresso="65"] { width: 65%; }
+#foco-digital-cronometro [data-foco-progresso="70"] { width: 70%; }
+#foco-digital-cronometro [data-foco-progresso="75"] { width: 75%; }
+#foco-digital-cronometro [data-foco-progresso="80"] { width: 80%; }
+#foco-digital-cronometro [data-foco-progresso="85"] { width: 85%; }
+#foco-digital-cronometro [data-foco-progresso="90"] { width: 90%; }
+#foco-digital-cronometro [data-foco-progresso="95"] { width: 95%; }
+#foco-digital-cronometro [data-foco-progresso="100"] { width: 100%; }
