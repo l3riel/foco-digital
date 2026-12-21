@@ -201,9 +201,11 @@
     }
   }
 
+  // A sequência não depende do armazenamento: conta desde o começo, mesmo antes de lerArmazenado terminar,
+  // para nenhum story aberto nesse intervalo escapar. O aviso só é reavaliado depois da leitura.
   function tratarRota() {
     ultimaUrl = location.href;
-    if (encerrado || !carregado) return;
+    if (encerrado) return;
     if (visivel()) {
       lerSequencia();
       const nova = L.avancarSequencia(sequencia, location.href, Date.now());
@@ -212,7 +214,7 @@
         gravarSequencia();
       }
     }
-    reavaliar();
+    if (carregado) reavaliar();
   }
 
   function continuarStories() {
