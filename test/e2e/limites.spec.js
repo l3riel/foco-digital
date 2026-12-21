@@ -154,11 +154,12 @@ test.describe('Stories: pausa a cada 3 seguidos', () => {
     await expect(pagina.locator(AVISO)).toHaveCount(0);
     await expect(pagina).toHaveURL('https://www.instagram.com/stories/d/4/');
 
-    // Recomeça: mais 3 passam sem aviso e o seguinte abre outro.
-    for (const rota of ['/stories/e/5/', '/stories/f/6/', '/stories/g/7/']) await irPara(pagina, rota);
+    // Recomeça: o liberado conta como o 1º do novo lote, mais 2 passam sem aviso e o seguinte abre outro.
+    await expect.poll(async () => (await lerSequencia(pagina))?.vistos).toEqual(['d/4']);
+    for (const rota of ['/stories/e/5/', '/stories/f/6/']) await irPara(pagina, rota);
     await expect.poll(async () => (await lerSequencia(pagina))?.vistos.length).toBe(3);
     await expect(pagina.locator(AVISO)).toHaveCount(0);
-    await irPara(pagina, '/stories/h/8/');
+    await irPara(pagina, '/stories/g/7/');
     await expect(pagina.getByRole('alertdialog')).toContainText(TITULO_STORIES);
     await expect(pagina.getByRole('button', { name: 'Continuar' })).toBeDisabled();
   });

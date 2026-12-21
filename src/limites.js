@@ -128,10 +128,11 @@ function storiesEmEspera(seq) {
   return seq.fimEspera !== null;
 }
 
-// "Continuar": só vale depois da espera. Zera a contagem e deixa o story pendente passar sem contar.
+// "Continuar": só vale depois da espera. O story liberado é o primeiro do novo lote, então o próximo aviso
+// vem de novo depois de STORIES_SEGUIDOS (o liberado e mais dois).
 function liberarStories(seq, agora = Date.now()) {
   if (seq.fimEspera === null || esperaRestante(seq, agora) > 0) return seq;
-  return { vistos: [], fimEspera: null, pendente: null, isenta: seq.pendente };
+  return { vistos: seq.pendente === null ? [] : [seq.pendente], fimEspera: null, pendente: null, isenta: null };
 }
 
 // Soma segundos de uso, com teto por tique e sem passar do limite. Valor inválido ou negativo não soma.

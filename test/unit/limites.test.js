@@ -122,18 +122,18 @@ test('esperaRestante conta de 40 a 0 e arredonda para cima', () => {
   assert.equal(L.esperaRestante(L.sequenciaNova(), T0), 0);
 });
 
-test('liberarStories: antes dos 40 s não libera; depois zera e o story liberado não conta', () => {
+test('liberarStories: antes dos 40 s não libera; depois o liberado abre o novo lote de 3', () => {
   const espera = L.registrarStory(verTodos(['a', 'b', 'c']), 'd', T0);
   assert.equal(L.liberarStories(espera, T0 + MS - 1000), espera);
   const livre = L.liberarStories(espera, T0 + MS);
   assert.equal(L.storiesEmEspera(livre), false);
-  assert.deepEqual(livre.vistos, []);
+  assert.deepEqual(livre.vistos, ['d']);
   assert.equal(L.registrarStory(livre, 'd', T0 + MS), livre, 'o 4º, já liberado, não conta de novo');
-  // mais 3 stories e só então outro aviso
+  // o liberado e mais 2 completam o lote; o seguinte abre outro aviso
   let seq = livre;
-  for (const chave of ['e', 'f', 'g']) seq = L.registrarStory(seq, chave, T0 + MS);
+  for (const chave of ['e', 'f']) seq = L.registrarStory(seq, chave, T0 + MS);
   assert.equal(L.storiesEmEspera(seq), false);
-  assert.equal(L.storiesEmEspera(L.registrarStory(seq, 'h', T0 + MS)), true);
+  assert.equal(L.storiesEmEspera(L.registrarStory(seq, 'g', T0 + MS)), true);
   const nova = L.sequenciaNova();
   assert.equal(L.liberarStories(nova, T0), nova, 'sem aviso, não há o que liberar');
 });
