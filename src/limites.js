@@ -9,7 +9,10 @@ const LIMITE_SEGUNDOS = 30 * 60;
 // o aviso segura o usuário por ESPERA_STORIES_SEGUNDOS antes de liberar o "Continuar".
 const STORIES_SEGUIDOS = 3;
 const ESPERA_STORIES_SEGUNDOS = 40;
-// Onde o content script guarda a sequência de stories da aba (sessionStorage, por aba e sobrevive ao F5).
+// A sequência de stories é compartilhada entre abas e entre fechamentos (chrome.storage.local, chave própria):
+// fechar e reabrir o story, ou abrir outra aba, não zera a trava. Ela só zera depois de
+// REINICIO_SEQUENCIA_MINUTOS sem abrir nenhum story.
+const REINICIO_SEQUENCIA_MINUTOS = 10;
 const CHAVE_SEQUENCIA = 'focoStoriesSequencia';
 // Um tique nunca soma mais que isto: se o PC suspender, a diferença de relógio no retorno não vira tempo de uso.
 const TETO_TIQUE_SEGUNDOS = 5;
@@ -79,18 +82,26 @@ function chaveStory(url) {
   return partes[2] ? `${dono}/${partes[2]}` : dono;
 }
 
-// --- Sequência de stories (por aba, fora do estado diário) ---
+// --- Sequência de stories (compartilhada entre abas, fora do estado diário) ---
 // { vistos: chaves diferentes vistas em sequência, fimEspera: instante (ms) em que o "Continuar" libera
-//   ou null sem aviso, pendente: o story que disparou o aviso, isenta: o story liberado, que não conta no próximo lote }.
+//   ou null sem aviso, pendente: o story que disparou o aviso, isenta: o story liberado, que não conta no próximo lote,
+//   ultimoVisto: instante (ms) do último story aberto, para o reinício por inatividade }.
 
 function sequenciaNova() {
-  return { vistos: [], fimEspera: null, pendente: null, isenta: null };
+  return { vistos: [], fimEspera: null, pendente: null, isenta: null, ultimoVisto: null };
 }
 
 const chaveOuNula = (v) => (typeof v === 'string' && v !== '' ? v : null);
 
-// Sequência guardada, se íntegra; senão, uma nova. `agora` (ms) limita o fim da espera a ESPERA_STORIES_SEGUNDOS
-// à frente: relógio mexido para trás não alonga a espera.
+// Passaram REINICIO_SEQUENCIA_MINUTOS desde o último story aberto? Sem registro de quando foi, também vale.
+function sequenciaExpirou(seq, agora = Date.now()) {
+  if (seq.ultimoVisto === null) return seq.vistos.length > 0 || seq.fimEspera !== null;
+  return agora - seq.ultimoVisto > REINICIO_SEQUENCIA_MINUTOS * 60 * 1000;
+}
+
+// Sequência guardada, se íntegra e ainda dentro da janela de reinício; senão, uma nova. `agora` (ms) limita o
+// fim da espera a ESPERA_STORIES_SEGUNDOS à frente e o último story a agora: relógio mexido para trás não alonga
+// nem a espera nem a janela.
 function normalizarSequencia(bruto, agora = Date.now()) {
   if (bruto === null || typeof bruto !== 'object' || !Array.isArray(bruto.vistos)) return sequenciaNova();
   const vistos = [...new Set(bruto.vistos.filter((c) => chaveOuNula(c) !== null))].slice(0, STORIES_SEGUIDOS);
@@ -98,7 +109,12 @@ function normalizarSequencia(bruto, agora = Date.now()) {
   if (typeof bruto.fimEspera === 'number' && Number.isFinite(bruto.fimEspera)) {
     fimEspera = Math.min(bruto.fimEspera, agora + ESPERA_STORIES_SEGUNDOS * 1000);
   }
-  return { vistos, fimEspera, pendente: chaveOuNula(bruto.pendente), isenta: chaveOuNula(bruto.isenta) };
+  let ultimoVisto = null;
+  if (typeof bruto.ultimoVisto === 'number' && Number.isFinite(bruto.ultimoVisto)) {
+    ultimoVisto = Math.min(bruto.ultimoVisto, agora);
+  }
+  const seq = { vistos, fimEspera, pendente: chaveOuNula(bruto.pendente), isenta: chaveOuNula(bruto.isenta), ultimoVisto };
+  return sequenciaExpirou(seq, agora) ? sequenciaNova() : seq;
 }
 
 // Registra o story aberto. Repetido ou isento não conta; com aviso aberto nada muda.
@@ -106,16 +122,9 @@ function normalizarSequencia(bruto, agora = Date.now()) {
 function registrarStory(seq, chave, agora = Date.now()) {
   if (seq.fimEspera !== null || chave === seq.isenta || seq.vistos.includes(chave)) return seq;
   if (seq.vistos.length >= STORIES_SEGUIDOS) {
-    return { ...seq, fimEspera: agora + ESPERA_STORIES_SEGUNDOS * 1000, pendente: chave };
+    return { ...seq, fimEspera: agora + ESPERA_STORIES_SEGUNDOS * 1000, pendente: chave, ultimoVisto: agora };
   }
-  return { ...seq, vistos: [...seq.vistos, chave] };
-}
-
-// Aplica a rota atual à sequência: fora de /stories/ ela zera; /stories/ sem usuário não muda nada.
-function avancarSequencia(seq, url, agora = Date.now()) {
-  if (!ehRotaStories(url)) return sequenciaNova();
-  const chave = chaveStory(url);
-  return chave === null ? seq : registrarStory(seq, chave, agora);
+  return { ...seq, vistos: [...seq.vistos, chave], ultimoVisto: agora };
 }
 
 // Segundos inteiros que faltam para liberar o "Continuar"; 0 quando já liberou ou não há espera.
@@ -128,11 +137,27 @@ function storiesEmEspera(seq) {
   return seq.fimEspera !== null;
 }
 
+// Aplica a rota atual à sequência. Sair de /stories/ não zera nada (o Instagram real volta para "/" ao fechar
+// o story): só o tempo parado zera, depois de REINICIO_SEQUENCIA_MINUTOS. /stories/ sem usuário não muda nada.
+// `abrindo` é true quando o usuário acabou de abrir o story (navegação ou carga da página): se a espera já
+// terminou enquanto ele estava fora, abrir libera direto, como o "Continuar", e o story aberto é o 1º do novo
+// lote. Com false (só voltou para a aba que já mostrava o aviso), a liberação continua sendo o botão.
+function avancarSequencia(seq, url, agora = Date.now(), abrindo = true) {
+  const chave = chaveStory(url);
+  if (chave === null) return seq;
+  const base = sequenciaExpirou(seq, agora) ? sequenciaNova() : seq;
+  if (abrindo && storiesEmEspera(base) && esperaRestante(base, agora) === 0) {
+    return { vistos: [chave], fimEspera: null, pendente: null, isenta: null, ultimoVisto: agora };
+  }
+  const nova = registrarStory(base, chave, agora);
+  return nova.ultimoVisto === agora ? nova : { ...nova, ultimoVisto: agora };
+}
+
 // "Continuar": só vale depois da espera. O story liberado é o primeiro do novo lote, então o próximo aviso
 // vem de novo depois de STORIES_SEGUIDOS (o liberado e mais dois).
 function liberarStories(seq, agora = Date.now()) {
   if (seq.fimEspera === null || esperaRestante(seq, agora) > 0) return seq;
-  return { vistos: seq.pendente === null ? [] : [seq.pendente], fimEspera: null, pendente: null, isenta: null };
+  return { vistos: seq.pendente === null ? [] : [seq.pendente], fimEspera: null, pendente: null, isenta: null, ultimoVisto: agora };
 }
 
 // Soma segundos de uso, com teto por tique e sem passar do limite. Valor inválido ou negativo não soma.
@@ -172,6 +197,7 @@ const API_LIMITES = {
   LIMITE_SEGUNDOS,
   STORIES_SEGUIDOS,
   ESPERA_STORIES_SEGUNDOS,
+  REINICIO_SEQUENCIA_MINUTOS,
   CHAVE_SEQUENCIA,
   TETO_TIQUE_SEGUNDOS,
   CHAVE_ARMAZENAMENTO,
@@ -181,6 +207,7 @@ const API_LIMITES = {
   ehRotaStories,
   chaveStory,
   sequenciaNova,
+  sequenciaExpirou,
   normalizarSequencia,
   registrarStory,
   avancarSequencia,

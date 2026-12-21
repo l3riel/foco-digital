@@ -138,20 +138,78 @@ test('liberarStories: antes dos 40 s não libera; depois o liberado abre o novo 
   assert.equal(L.liberarStories(nova, T0), nova, 'sem aviso, não há o que liberar');
 });
 
-test('avancarSequencia: sair das rotas de stories zera; /stories/ sem usuário não muda nada', () => {
+test('avancarSequencia: sair das rotas de stories NÃO zera; /stories/ sem usuário não muda nada', () => {
   let seq = L.avancarSequencia(L.sequenciaNova(), '/stories/a/1/', T0);
   seq = L.avancarSequencia(seq, '/stories/b/2/', T0);
   assert.deepEqual(seq.vistos, ['a/1', 'b/2']);
   assert.equal(L.avancarSequencia(seq, '/stories/', T0), seq);
-  assert.deepEqual(L.avancarSequencia(seq, '/direct/inbox/', T0), L.sequenciaNova());
-  assert.deepEqual(L.avancarSequencia(seq, '/', T0), L.sequenciaNova());
+  assert.equal(L.avancarSequencia(seq, '/direct/inbox/', T0 + 1000), seq);
+  assert.equal(L.avancarSequencia(seq, '/', T0 + 1000), seq);
+  // fechar e reabrir (volta para "/" no meio) segue contando até o aviso
+  seq = L.avancarSequencia(seq, '/', T0 + 1000);
+  seq = L.avancarSequencia(seq, '/stories/c/3/', T0 + 2000);
+  seq = L.avancarSequencia(seq, '/', T0 + 3000);
+  seq = L.avancarSequencia(seq, '/stories/d/4/', T0 + 4000);
+  assert.equal(L.storiesEmEspera(seq), true);
 });
 
-test('avancarSequencia: sair zera até a espera aberta', () => {
+test('avancarSequencia: a espera aberta sobrevive a sair e reabrir, com o tempo restante', () => {
   let seq = L.sequenciaNova();
   for (const rota of ['/stories/a/1/', '/stories/b/2/', '/stories/c/3/', '/stories/d/4/']) seq = L.avancarSequencia(seq, rota, T0);
   assert.equal(L.storiesEmEspera(seq), true);
-  assert.deepEqual(L.avancarSequencia(seq, '/', T0), L.sequenciaNova());
+  assert.equal(L.avancarSequencia(seq, '/', T0 + 5000), seq);
+  const volta = L.avancarSequencia(seq, '/stories/e/5/', T0 + 12_000);
+  assert.equal(volta.fimEspera, T0 + MS, 'o fim da espera não reinicia');
+  assert.equal(volta.pendente, 'd/4');
+  assert.equal(L.esperaRestante(volta, T0 + 12_000), 28);
+  assert.deepEqual(volta.vistos, ['a/1', 'b/2', 'c/3']);
+});
+
+test('avancarSequencia: espera que terminou fora libera direto e o story aberto é o 1º do novo lote', () => {
+  let seq = L.sequenciaNova();
+  for (const rota of ['/stories/a/1/', '/stories/b/2/', '/stories/c/3/', '/stories/d/4/']) seq = L.avancarSequencia(seq, rota, T0);
+  seq = L.avancarSequencia(seq, '/stories/x/9/', T0 + MS + 1000);
+  assert.equal(L.storiesEmEspera(seq), false);
+  assert.deepEqual(seq.vistos, ['x/9']);
+  for (const chave of ['y', 'z']) seq = L.registrarStory(seq, chave, T0 + MS + 2000);
+  assert.equal(L.storiesEmEspera(seq), false);
+  assert.equal(L.storiesEmEspera(L.registrarStory(seq, 'w', T0 + MS + 2000)), true);
+});
+
+test('avancarSequencia: voltar para a aba que já mostrava o aviso (abrindo=false) não libera sozinho', () => {
+  let seq = L.sequenciaNova();
+  for (const rota of ['/stories/a/1/', '/stories/b/2/', '/stories/c/3/', '/stories/d/4/']) seq = L.avancarSequencia(seq, rota, T0);
+  const volta = L.avancarSequencia(seq, '/stories/d/4/', T0 + MS + 1000, false);
+  assert.equal(L.storiesEmEspera(volta), true);
+  assert.equal(L.esperaRestante(volta, T0 + MS + 1000), 0);
+});
+
+test('REINICIO_SEQUENCIA_MINUTOS é 10 e a sequência zera depois disso sem abrir story', () => {
+  assert.equal(L.REINICIO_SEQUENCIA_MINUTOS, 10);
+  const janela = L.REINICIO_SEQUENCIA_MINUTOS * 60 * 1000;
+  let seq = L.sequenciaNova();
+  for (const rota of ['/stories/a/1/', '/stories/b/2/', '/stories/c/3/']) seq = L.avancarSequencia(seq, rota, T0);
+  assert.equal(L.sequenciaExpirou(seq, T0 + janela), false, 'exatamente 10 min ainda vale');
+  assert.equal(L.sequenciaExpirou(seq, T0 + janela + 1), true);
+  // dentro da janela: o 4º abre o aviso
+  assert.equal(L.storiesEmEspera(L.avancarSequencia(seq, '/stories/d/4/', T0 + janela)), true);
+  // fora da janela: recomeça, o story aberto é o 1º
+  const nova = L.avancarSequencia(seq, '/stories/d/4/', T0 + janela + 1);
+  assert.equal(L.storiesEmEspera(nova), false);
+  assert.deepEqual(nova.vistos, ['d/4']);
+  // abrir um story renova a janela
+  let seq2 = L.avancarSequencia(seq, '/stories/d/4/', T0 + janela - 1);
+  assert.equal(L.sequenciaExpirou(seq2, T0 + janela - 1 + janela), false);
+});
+
+test('normalizarSequencia zera a sequência parada há mais de 10 min e limita o último story a agora', () => {
+  const janela = L.REINICIO_SEQUENCIA_MINUTOS * 60 * 1000;
+  const seq = verTodos(['a', 'b', 'c']);
+  const guardada = JSON.parse(JSON.stringify(seq));
+  assert.deepEqual(L.normalizarSequencia(guardada, T0 + janela), seq);
+  assert.deepEqual(L.normalizarSequencia(guardada, T0 + janela + 1), L.sequenciaNova());
+  const futuro = L.normalizarSequencia({ ...guardada, ultimoVisto: T0 + 99 * janela }, T0);
+  assert.equal(futuro.ultimoVisto, T0, 'relógio para trás não alonga a janela');
 });
 
 test('registrarStory e avancarSequencia não alteram a sequência recebida', () => {
@@ -168,11 +226,13 @@ test('normalizarSequencia aceita a íntegra e descarta lixo', () => {
     assert.deepEqual(L.normalizarSequencia(lixo, T0), L.sequenciaNova(), JSON.stringify(lixo));
   }
   const suja = L.normalizarSequencia({ vistos: ['a', 'a', 1, '', 'b', 'c', 'd', 'e'], fimEspera: 'x', pendente: 3 }, T0);
-  assert.deepEqual(suja, { vistos: ['a', 'b', 'c'], fimEspera: null, pendente: null, isenta: null });
+  assert.deepEqual(suja, L.sequenciaNova(), 'sem o instante do último story, não dá para confiar nela');
+  const limpa = L.normalizarSequencia({ vistos: ['a', 'a', 1, '', 'b', 'c', 'd', 'e'], fimEspera: 'x', pendente: 3, ultimoVisto: T0 }, T0);
+  assert.deepEqual(limpa, { vistos: ['a', 'b', 'c'], fimEspera: null, pendente: null, isenta: null, ultimoVisto: T0 });
 });
 
 test('normalizarSequencia não deixa a espera passar de 40 s a partir de agora', () => {
-  const seq = L.normalizarSequencia({ vistos: ['a', 'b', 'c'], fimEspera: T0 + 10 * MS, pendente: 'd' }, T0);
+  const seq = L.normalizarSequencia({ vistos: ['a', 'b', 'c'], fimEspera: T0 + 10 * MS, pendente: 'd', ultimoVisto: T0 }, T0);
   assert.equal(seq.fimEspera, T0 + MS);
 });
 
