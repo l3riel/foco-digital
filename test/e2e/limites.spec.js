@@ -1,10 +1,12 @@
 'use strict';
 
-// Limites diários (5 stories e 30 min) com a extensão real e o Instagram simulado.
+// Limites (pausa a cada 3 stories seguidos e 30 min por dia) com a extensão real e o Instagram simulado.
 // O estado fica em chrome.storage.local; os testes o gravam e leem pelo mundo isolado do content script
 // (CDP), porque o page.clock do Playwright só mexe no mundo da página, não no do content script.
 // Como o relógio do content script é o real, os testes de tempo gravam o estado perto do limite e esperam
-// poucos segundos. Aba oculta e virada do dia são simuladas dentro desse mundo isolado.
+// poucos segundos. Aba oculta, virada do dia e os 40 s de espera dos stories são simulados adiantando o Date
+// dentro desse mundo isolado (adiantarRelogio), sem gancho de teste no código da extensão.
+// A sequência de stories fica no sessionStorage da aba, que o teste lê direto na página.
 const { test, expect } = require('./fixtures.js');
 const L = require('../../src/limites.js');
 
@@ -76,6 +78,22 @@ const adiantarRelogio = (pagina, ms) =>
     })()`,
   );
 
+const lerSequencia = (pagina) => pagina.evaluate((chave) => JSON.parse(sessionStorage.getItem(chave)), L.CHAVE_SEQUENCIA);
+const gravarSequencia = (pagina, seq) =>
+  pagina.evaluate(([chave, valor]) => sessionStorage.setItem(chave, JSON.stringify(valor)), [L.CHAVE_SEQUENCIA, seq]);
+
+const ROTAS = ['/stories/a/1/', '/stories/b/2/', '/stories/c/3/'];
+const TITULO_STORIES = 'Você já viu 3 stories seguidos';
+
+// Vê 3 stories diferentes (sem aviso) e tenta o 4º, que abre a espera.
+async function chegarAoAviso(pagina) {
+  for (const rota of ROTAS) await irPara(pagina, rota);
+  await expect.poll(async () => (await lerSequencia(pagina))?.vistos.length).toBe(3);
+  await expect(pagina.locator(AVISO)).toHaveCount(0);
+  await irPara(pagina, '/stories/d/4/');
+  await expect(pagina.getByRole('alertdialog')).toBeVisible();
+}
+
 // Uma navegação de SPA como a do Instagram (pushState na página).
 const irPara = (pagina, rota) => pagina.evaluate((r) => navegar(r), rota);
 
@@ -85,24 +103,20 @@ async function abrir(contexto, url = FEED) {
   return pagina;
 }
 
-test.describe('Stories: 5 por dia', () => {
-  test('5 stories passam e o 6º diferente é bloqueado com aviso', async ({ contexto }) => {
+test.describe('Stories: pausa a cada 3 seguidos', () => {
+  test('3 stories passam e o 4º diferente abre o aviso com espera de 40 s', async ({ contexto }) => {
     const pagina = await abrir(contexto);
-    for (const rota of ['/stories/a/1/', '/stories/b/2/', '/stories/c/3/', '/stories/d/4/', '/stories/e/5/']) {
-      await irPara(pagina, rota);
-      await expect.poll(async () => (await lerEstado(pagina))?.stories.length).toBeGreaterThan(0);
-      await expect(pagina.locator(AVISO)).toHaveCount(0);
-    }
-    expect((await lerEstado(pagina)).stories).toHaveLength(5);
-
-    await irPara(pagina, '/stories/f/6/');
+    await chegarAoAviso(pagina);
     const aviso = pagina.getByRole('alertdialog');
-    await expect(aviso).toBeVisible();
-    await expect(aviso).toContainText('Você já viu 5 stories hoje');
-    await expect(aviso.getByRole('button', { name: 'Voltar ao início' })).toBeFocused();
-    const estado = await lerEstado(pagina);
-    expect(estado.stories).toHaveLength(5);
-    expect(estado.storiesBloqueado).toBe(true);
+    await expect(aviso).toContainText(TITULO_STORIES);
+    await expect(aviso).toContainText('Tem certeza que quer continuar?');
+    await expect(aviso.getByRole('timer')).toHaveText(/Aguarde (40|39) s/);
+    await expect(aviso.getByRole('button', { name: 'Sair' })).toBeEnabled();
+    await expect(aviso.getByRole('button', { name: 'Sair' })).toBeFocused();
+    await expect(aviso.getByRole('button', { name: 'Continuar' })).toBeDisabled();
+    expect((await lerSequencia(pagina)).vistos).toEqual(['a/1', 'b/2', 'c/3']);
+    // Não existe mais contagem diária: o estado do dia guarda só data e segundos.
+    await expect.poll(async () => Object.keys((await lerEstado(pagina)) ?? {}).sort(), { timeout: 9000 }).toEqual(['data', 'segundos']);
   });
 
   test('story repetido não conta de novo', async ({ contexto }) => {
@@ -110,67 +124,122 @@ test.describe('Stories: 5 por dia', () => {
     for (const rota of ['/stories/a/1/', '/stories/b/2/', '/stories/a/1/', '/stories/b/2/', '/stories/a/1/']) {
       await irPara(pagina, rota);
     }
-    await expect.poll(async () => (await lerEstado(pagina))?.stories).toEqual(['a/1', 'b/2']);
+    await expect.poll(async () => (await lerSequencia(pagina))?.vistos).toEqual(['a/1', 'b/2']);
     await expect(pagina.locator(AVISO)).toHaveCount(0);
   });
 
   test('a primeira URL sem ID conta como um story e o ID seguinte, como outro', async ({ contexto }) => {
     const pagina = await abrir(contexto);
     await irPara(pagina, '/stories/usuario/');
-    await expect.poll(async () => (await lerEstado(pagina))?.stories).toEqual(['usuario']);
+    await expect.poll(async () => (await lerSequencia(pagina))?.vistos).toEqual(['usuario']);
     await irPara(pagina, '/stories/usuario/777/');
-    await expect.poll(async () => (await lerEstado(pagina))?.stories).toEqual(['usuario', 'usuario/777']);
+    await expect.poll(async () => (await lerSequencia(pagina))?.vistos).toEqual(['usuario', 'usuario/777']);
     await irPara(pagina, '/stories/highlights/9/');
-    await expect.poll(async () => (await lerEstado(pagina))?.stories).toEqual(['usuario', 'usuario/777', 'highlights/9']);
+    await expect.poll(async () => (await lerSequencia(pagina))?.vistos).toEqual(['usuario', 'usuario/777', 'highlights/9']);
   });
 
-  test('recarregar continua bloqueado; "Voltar ao início" leva ao feed e a rota de stories segue barrada', async ({ contexto }) => {
+  test('"Continuar" só libera depois dos 40 s; então o story segue e a contagem recomeça', async ({ contexto }) => {
     const pagina = await abrir(contexto);
-    await gravarEstado(pagina, { stories: ['a', 'b', 'c', 'd', 'e'], storiesBloqueado: true });
-    await pagina.goto('https://www.instagram.com/stories/a/1/');
-    await expect(pagina.getByRole('alertdialog')).toContainText('Você já viu 5 stories hoje');
+    await chegarAoAviso(pagina);
+    const aviso = pagina.getByRole('alertdialog');
+    await expect(aviso.getByRole('button', { name: 'Continuar' })).toBeDisabled();
 
+    await adiantarRelogio(pagina, 20_000); // metade da espera
+    await expect(aviso.getByRole('timer')).toHaveText(/Aguarde (2\d|1\d) s/, { timeout: 4000 });
+    await expect(aviso.getByRole('button', { name: 'Continuar' })).toBeDisabled();
+
+    await adiantarRelogio(pagina, 41_000);
+    await expect(aviso.getByRole('button', { name: 'Continuar' })).toBeEnabled({ timeout: 4000 });
+    await aviso.getByRole('button', { name: 'Continuar' }).click();
+    await expect(pagina.locator(AVISO)).toHaveCount(0);
+    await expect(pagina).toHaveURL('https://www.instagram.com/stories/d/4/');
+
+    // Recomeça: mais 3 passam sem aviso e o seguinte abre outro.
+    for (const rota of ['/stories/e/5/', '/stories/f/6/', '/stories/g/7/']) await irPara(pagina, rota);
+    await expect.poll(async () => (await lerSequencia(pagina))?.vistos.length).toBe(3);
+    await expect(pagina.locator(AVISO)).toHaveCount(0);
+    await irPara(pagina, '/stories/h/8/');
+    await expect(pagina.getByRole('alertdialog')).toContainText(TITULO_STORIES);
+    await expect(pagina.getByRole('button', { name: 'Continuar' })).toBeDisabled();
+  });
+
+  test('o F5 durante a espera nem zera nem pula a contagem', async ({ contexto }) => {
+    const pagina = await abrir(contexto);
+    await chegarAoAviso(pagina);
+    await adiantarRelogio(pagina, 5000);
+    await pagina.waitForTimeout(3000);
     await pagina.reload();
-    await expect(pagina.getByRole('alertdialog')).toContainText('Você já viu 5 stories hoje');
+    const aviso = pagina.getByRole('alertdialog');
+    await expect(aviso).toContainText(TITULO_STORIES);
+    await expect(aviso.getByRole('button', { name: 'Continuar' })).toBeDisabled();
+    // Passaram ~3 s reais (o adiantamento sumiu com o recarregamento): a espera não voltou a 40 s.
+    await expect(aviso.getByRole('timer')).toHaveText(/Aguarde (3[0-7]) s/);
+    expect((await lerSequencia(pagina)).vistos).toEqual(['a/1', 'b/2', 'c/3']);
+  });
 
-    await pagina.getByRole('button', { name: 'Voltar ao início' }).click();
+  test('"Sair" leva ao feed e a sequência recomeça do zero', async ({ contexto }) => {
+    const pagina = await abrir(contexto);
+    await chegarAoAviso(pagina);
+    await pagina.getByRole('button', { name: 'Sair' }).click();
     await expect(pagina).toHaveURL(FEED);
     await expect(pagina.locator(AVISO)).toHaveCount(0);
+    await expect.poll(async () => (await lerSequencia(pagina))?.vistos).toEqual([]);
 
-    await pagina.goto('https://www.instagram.com/stories/qualquer/');
-    await expect(pagina.getByRole('alertdialog')).toBeVisible();
+    for (const rota of ROTAS) await irPara(pagina, rota);
+    await expect.poll(async () => (await lerSequencia(pagina))?.vistos.length).toBe(3);
+    await expect(pagina.locator(AVISO)).toHaveCount(0);
   });
 
-  test('Direct abre normalmente com stories bloqueado', async ({ contexto }) => {
+  test('sair das rotas de stories pela SPA zera a sequência e o aviso', async ({ contexto }) => {
     const pagina = await abrir(contexto);
-    await gravarEstado(pagina, { stories: ['a', 'b', 'c', 'd', 'e'], storiesBloqueado: true });
+    await chegarAoAviso(pagina);
+    await irPara(pagina, '/direct/inbox/');
+    await expect(pagina.locator(AVISO)).toHaveCount(0);
+    await expect.poll(async () => (await lerSequencia(pagina))?.vistos).toEqual([]);
+    for (const rota of ['/stories/x/1/', '/stories/y/2/', '/stories/z/3/']) await irPara(pagina, rota);
+    await expect.poll(async () => (await lerSequencia(pagina))?.vistos.length).toBe(3);
+    await expect(pagina.locator(AVISO)).toHaveCount(0);
+  });
+
+  test('Direct abre normalmente mesmo com uma espera guardada', async ({ contexto }) => {
+    const pagina = await abrir(contexto);
+    await gravarSequencia(pagina, { vistos: ['a', 'b', 'c'], fimEspera: Date.now() + 30_000, pendente: 'd', isenta: null });
     await pagina.goto(DIRECT);
     await expect(pagina.locator('#rota')).toHaveText('Rota: /direct/inbox/');
     await pagina.waitForTimeout(1500);
     await expect(pagina.locator(AVISO)).toHaveCount(0);
   });
 
-  test('o aviso some ao sair de /stories/ pela SPA e volta ao entrar de novo', async ({ contexto }) => {
-    const pagina = await abrir(contexto);
-    await gravarEstado(pagina, { stories: ['a', 'b', 'c', 'd', 'e'], storiesBloqueado: true });
-    await irPara(pagina, '/stories/a/1/');
-    await expect(pagina.getByRole('alertdialog')).toBeVisible();
-    await irPara(pagina, '/direct/inbox/');
-    await expect(pagina.locator(AVISO)).toHaveCount(0);
-    await irPara(pagina, '/stories/z/9/');
-    await expect(pagina.getByRole('alertdialog')).toBeVisible();
-  });
-
-  test('outra aba bloqueia sozinha quando a primeira atinge o limite', async ({ contexto }) => {
+  test('a sequência é por aba: outra aba não recebe o aviso', async ({ contexto }) => {
     const a = await abrir(contexto);
     const b = await abrir(contexto);
     await irPara(b, '/stories/a/1/');
+    await chegarAoAviso(a);
     await expect(b.locator(AVISO)).toHaveCount(0);
-    for (const rota of ['/stories/a/1/', '/stories/b/2/', '/stories/c/3/', '/stories/d/4/', '/stories/e/5/', '/stories/f/6/']) {
-      await irPara(a, rota);
-    }
-    await expect(a.getByRole('alertdialog')).toBeVisible();
-    await expect(b.getByRole('alertdialog')).toBeVisible();
+  });
+
+  test('o tempo esgotado tem prioridade sobre o aviso de stories', async ({ contexto }) => {
+    const pagina = await abrir(contexto);
+    await chegarAoAviso(pagina);
+    await expect(pagina.getByRole('alertdialog')).toContainText(TITULO_STORIES);
+    await gravarEstado(pagina, { segundos: L.LIMITE_SEGUNDOS });
+    const aviso = pagina.getByRole('alertdialog');
+    await expect(aviso).toContainText('Seu tempo de Instagram de hoje acabou');
+    await expect(aviso.getByRole('button')).toHaveCount(0);
+  });
+
+  test('Tab gira só entre "Sair" e "Continuar" quando ele libera', async ({ contexto }) => {
+    const pagina = await abrir(contexto);
+    await chegarAoAviso(pagina);
+    const aviso = pagina.getByRole('alertdialog');
+    await pagina.keyboard.press('Tab');
+    await expect(aviso.getByRole('button', { name: 'Sair' })).toBeFocused();
+    await adiantarRelogio(pagina, 41_000);
+    await expect(aviso.getByRole('button', { name: 'Continuar' })).toBeEnabled({ timeout: 4000 });
+    await pagina.keyboard.press('Tab');
+    await expect(aviso.getByRole('button', { name: 'Continuar' })).toBeFocused();
+    await pagina.keyboard.press('Tab');
+    await expect(aviso.getByRole('button', { name: 'Sair' })).toBeFocused();
   });
 });
 
@@ -310,15 +379,29 @@ test.describe('Tempo: 30 minutos por dia', () => {
   });
 });
 
-test.describe('Virada do dia', () => {
+test.describe('Virada do dia e estado antigo', () => {
   test('estado de ontem não bloqueia nada', async ({ contexto }) => {
     const pagina = await abrir(contexto, DIRECT);
-    await gravarEstado(pagina, { data: '2000-01-01', segundos: 30, stories: ['a', 'b', 'c', 'd', 'e'], storiesBloqueado: true });
+    await gravarEstado(pagina, { data: '2000-01-01', segundos: 30 });
     await pagina.goto('https://www.instagram.com/stories/a/1/');
     await pagina.waitForTimeout(1500);
     await expect(pagina.locator(AVISO)).toHaveCount(0);
     await expect.poll(async () => (await lerEstado(pagina)).data).toBe(L.dataLocal());
-    expect((await lerEstado(pagina)).stories).toEqual(['a/1']);
+  });
+
+  test('estado antigo (com stories e storiesBloqueado) migra sem perder os segundos nem bloquear stories', async ({ contexto }) => {
+    const pagina = await abrir(contexto, DIRECT);
+    await gravarEstado(pagina, { segundos: 600, stories: ['a', 'b', 'c', 'd', 'e'], storiesBloqueado: true });
+    await pagina.goto('https://www.instagram.com/stories/a/1/');
+    await pagina.waitForTimeout(1500);
+    await expect(pagina.locator(AVISO)).toHaveCount(0);
+    // O próximo tique grava os segundos já no formato novo, sem perder o que havia.
+    await expect
+      .poll(async () => {
+        const e = await lerEstado(pagina);
+        return Object.keys(e).sort().join(',') + `|${e.segundos >= 600}`;
+      }, { timeout: 9000 })
+      .toBe('data,segundos|true');
   });
 
   test('a virada do dia com a aba aberta libera o tempo sozinha', async ({ contexto }) => {
@@ -329,19 +412,10 @@ test.describe('Virada do dia', () => {
     await expect(pagina.locator(AVISO)).toHaveCount(0, { timeout: 6000 });
     await expect(pagina.locator('html')).not.toHaveAttribute('data-foco-aviso', /.+/);
   });
-
-  test('a virada do dia libera stories bloqueado', async ({ contexto }) => {
-    const pagina = await abrir(contexto);
-    await gravarEstado(pagina, { stories: ['a', 'b', 'c', 'd', 'e'], storiesBloqueado: true });
-    await irPara(pagina, '/stories/a/1/');
-    await expect(pagina.getByRole('alertdialog')).toBeVisible();
-    await adiantarRelogio(pagina, 24 * 3600 * 1000);
-    await expect(pagina.locator(AVISO)).toHaveCount(0, { timeout: 6000 });
-  });
 });
 
 test.describe('Falhas', () => {
-  test('armazenamento que falha não gera erro nem derruba a página, e o limite segue na memória', async ({ contexto }) => {
+  test('armazenamento que falha não gera erro nem derruba a página, e a pausa dos stories segue funcionando', async ({ contexto }) => {
     const pagina = await contexto.newPage();
     const erros = [];
     pagina.on('pageerror', (e) => erros.push(e.message));
@@ -357,10 +431,10 @@ test.describe('Falhas', () => {
         return true;
       })()`,
     );
-    for (const rota of ['/stories/a/1/', '/stories/b/2/', '/stories/c/3/', '/stories/d/4/', '/stories/e/5/', '/stories/f/6/']) {
+    for (const rota of ['/stories/a/1/', '/stories/b/2/', '/stories/c/3/', '/stories/d/4/']) {
       await irPara(pagina, rota);
     }
-    await expect(pagina.getByRole('alertdialog')).toContainText('Você já viu 5 stories hoje');
+    await expect(pagina.getByRole('alertdialog')).toContainText(TITULO_STORIES);
     await pagina.waitForTimeout(2500);
     expect(erros).toEqual([]);
   });
