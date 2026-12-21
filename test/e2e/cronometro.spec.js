@@ -41,36 +41,67 @@ const gravarEstado = (pagina, parcial) =>
 
 const irPara = (pagina, rota) => pagina.evaluate((r) => navegar(r), rota);
 
+// Segundos mostrados no visor de sete segmentos (os quatro data-foco-digito formam MMSS).
+async function segundosNoVisor(pagina) {
+  const mmss = await pagina
+    .locator(`${CRONOMETRO} [data-foco-digito]`)
+    .evaluateAll((nos) => nos.map((n) => n.getAttribute('data-foco-digito')).join(''));
+  if (!/^\d{4}$/.test(mmss)) return NaN;
+  return Number(mmss.slice(0, 2)) * 60 + Number(mmss.slice(2));
+}
+
+// O cronômetro anda sozinho entre as gravações (e o limites.js também soma tempo na página de teste):
+// o visor fica entre o valor gravado e alguns segundos depois.
+async function esperarVisor(pagina, minimo, folga = 10) {
+  await expect
+    .poll(() => segundosNoVisor(pagina))
+    .toBeGreaterThanOrEqual(minimo);
+  expect(await segundosNoVisor(pagina)).toBeLessThanOrEqual(minimo + folga);
+}
+
 test.describe('Cronômetro de uso', () => {
-  test('aparece em "/" com o tempo salvo e a barra de progresso', async ({ contexto }) => {
+  test('aparece em "/" com o tempo salvo no visor de sete segmentos', async ({ contexto }) => {
     const pagina = await contexto.newPage();
     await pagina.goto(FEED);
     await gravarEstado(pagina, { segundos: 725 });
     const cronometro = pagina.locator(CRONOMETRO);
     await expect(cronometro).toBeVisible();
-    await expect(cronometro).toContainText('Instagram hoje: 12 min 05 s de 30 min');
-    await expect(cronometro.locator('[data-foco-progresso]')).toHaveAttribute('data-foco-progresso', '40');
+    await expect(cronometro).toContainText('Instagram hoje');
+    await expect(cronometro).toContainText('de 30:00');
+    await expect(cronometro.locator('[data-foco-digito]')).toHaveCount(4);
+    await esperarVisor(pagina, 725);
+    await expect(cronometro).toHaveAttribute('aria-label', /^Instagram hoje: 12 min \d\d s de 30 min$/);
     // Fica fora da árvore do React e sem style inline.
     expect(await pagina.locator('#root').locator(CRONOMETRO).count()).toBe(0);
     expect(await cronometro.getAttribute('style')).toBeNull();
   });
 
-  test('sem estado salvo mostra 0 s, e dia salvo antigo conta como 0', async ({ contexto }) => {
+  test('sem estado salvo começa perto de 00:00, e dia salvo antigo conta como 0', async ({ contexto }) => {
     const pagina = await contexto.newPage();
     await pagina.goto(FEED);
-    await expect(pagina.locator(CRONOMETRO)).toContainText('Instagram hoje: 0 s de 30 min');
+    await esperarVisor(pagina, 0);
     await gravarEstado(pagina, { data: '2020-01-01', segundos: 900 });
-    await expect(pagina.locator(CRONOMETRO)).toContainText('Instagram hoje: 0 s de 30 min');
+    await pagina.waitForTimeout(1200);
+    expect(await segundosNoVisor(pagina)).toBeLessThan(30);
   });
 
   test('atualiza ao vivo quando o estado muda', async ({ contexto }) => {
     const pagina = await contexto.newPage();
     await pagina.goto(FEED);
     await gravarEstado(pagina, { segundos: 60 });
-    await expect(pagina.locator(CRONOMETRO)).toContainText('de 30 min');
-    await expect(pagina.locator(CRONOMETRO)).toContainText('Instagram hoje: 1 min de');
+    await esperarVisor(pagina, 60);
     await gravarEstado(pagina, { segundos: 600 });
-    await expect(pagina.locator(CRONOMETRO)).toContainText('Instagram hoje: 10 min de');
+    await esperarVisor(pagina, 600);
+  });
+
+  test('conta segundo a segundo entre as gravações', async ({ contexto }) => {
+    const pagina = await contexto.newPage();
+    await pagina.goto(FEED);
+    await gravarEstado(pagina, { segundos: 300 });
+    await esperarVisor(pagina, 300);
+    const antes = await segundosNoVisor(pagina);
+    await expect.poll(() => segundosNoVisor(pagina), { timeout: 4000 }).toBe(antes + 1);
+    await expect.poll(() => segundosNoVisor(pagina), { timeout: 4000 }).toBe(antes + 2);
   });
 
   test('some fora de "/" e volta ao retornar', async ({ contexto }) => {
@@ -83,7 +114,7 @@ test.describe('Cronômetro de uso', () => {
     await expect(pagina.locator(CRONOMETRO)).toHaveCount(0);
 
     await irPara(pagina, '/');
-    await expect(pagina.locator(CRONOMETRO)).toContainText('Instagram hoje: 2 min de');
+    await esperarVisor(pagina, 120);
 
     await pagina.goBack();
     await expect(pagina.locator(CRONOMETRO)).toHaveCount(0);

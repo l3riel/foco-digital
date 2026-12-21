@@ -1,59 +1,162 @@
 /* Cronômetro de uso do Instagram (rota "/"). O cronometro.js monta este nó fora da árvore do React
-   e o remove ao sair de "/". Fica centralizado na área do feed, sem capturar cliques. */
+   e o remove ao sair de "/". Fica centralizado na área do feed, sem capturar cliques.
+   Dígitos de sete segmentos (estilo visor de LED vermelho), feitos só com CSS: cada dígito tem os
+   segmentos a–g e o atributo data-foco-digito decide quais acendem. */
 
 #foco-digital-cronometro {
+  --foco-led: #ff2d2d;
+  --foco-led-apagado: rgba(255, 45, 45, 0.07);
   position: fixed;
-  top: 40%;
+  top: 38%;
   left: 50%;
   transform: translateX(-50%);
   z-index: 2147483000;
-  width: min(320px, 80vw);
   box-sizing: border-box;
-  padding: 16px 20px;
-  border-radius: 12px;
-  background: rgba(20, 20, 20, 0.88);
-  color: #fff;
-  font: 500 15px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+  padding: 18px 26px 16px;
+  border-radius: 14px;
+  background: #0d0d0d;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.6);
+  font: 500 13px/1.3 system-ui, -apple-system, "Segoe UI", sans-serif;
   text-align: center;
   pointer-events: none;
 }
 
-#foco-digital-cronometro .foco-digital-cronometro__texto {
-  margin: 0 0 12px;
+#foco-digital-cronometro .foco-digital-cronometro__rotulo,
+#foco-digital-cronometro .foco-digital-cronometro__limite {
+  margin: 0;
+  letter-spacing: 0.04em;
 }
 
-#foco-digital-cronometro .foco-digital-cronometro__trilho {
-  height: 6px;
-  border-radius: 3px;
-  background: rgba(255, 255, 255, 0.25);
-  overflow: hidden;
+#foco-digital-cronometro .foco-digital-cronometro__visor {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 12px 0 10px;
+  transform: skewX(-6deg);
+  filter: drop-shadow(0 0 6px rgba(255, 45, 45, 0.55));
 }
 
-#foco-digital-cronometro .foco-digital-cronometro__barra {
-  height: 100%;
-  width: 0;
-  border-radius: 3px;
-  background: #fff;
+#foco-digital-cronometro .foco-digital-cronometro__digito {
+  position: relative;
+  display: block;
+  width: 38px;
+  height: 68px;
 }
 
-/* Largura da barra por atributo (sem style inline), de 5 em 5%. */
-#foco-digital-cronometro [data-foco-progresso="5"] { width: 5%; }
-#foco-digital-cronometro [data-foco-progresso="10"] { width: 10%; }
-#foco-digital-cronometro [data-foco-progresso="15"] { width: 15%; }
-#foco-digital-cronometro [data-foco-progresso="20"] { width: 20%; }
-#foco-digital-cronometro [data-foco-progresso="25"] { width: 25%; }
-#foco-digital-cronometro [data-foco-progresso="30"] { width: 30%; }
-#foco-digital-cronometro [data-foco-progresso="35"] { width: 35%; }
-#foco-digital-cronometro [data-foco-progresso="40"] { width: 40%; }
-#foco-digital-cronometro [data-foco-progresso="45"] { width: 45%; }
-#foco-digital-cronometro [data-foco-progresso="50"] { width: 50%; }
-#foco-digital-cronometro [data-foco-progresso="55"] { width: 55%; }
-#foco-digital-cronometro [data-foco-progresso="60"] { width: 60%; }
-#foco-digital-cronometro [data-foco-progresso="65"] { width: 65%; }
-#foco-digital-cronometro [data-foco-progresso="70"] { width: 70%; }
-#foco-digital-cronometro [data-foco-progresso="75"] { width: 75%; }
-#foco-digital-cronometro [data-foco-progresso="80"] { width: 80%; }
-#foco-digital-cronometro [data-foco-progresso="85"] { width: 85%; }
-#foco-digital-cronometro [data-foco-progresso="90"] { width: 90%; }
-#foco-digital-cronometro [data-foco-progresso="95"] { width: 95%; }
-#foco-digital-cronometro [data-foco-progresso="100"] { width: 100%; }
+#foco-digital-cronometro .foco-digital-cronometro__seg {
+  position: absolute;
+  display: block;
+  background: var(--foco-led-apagado);
+}
+
+/* Horizontais: a (topo), g (meio), d (base). */
+#foco-digital-cronometro .foco-digital-cronometro__seg--a,
+#foco-digital-cronometro .foco-digital-cronometro__seg--g,
+#foco-digital-cronometro .foco-digital-cronometro__seg--d {
+  left: 5px;
+  right: 5px;
+  height: 8px;
+  clip-path: polygon(4px 0, calc(100% - 4px) 0, 100% 50%, calc(100% - 4px) 100%, 4px 100%, 0 50%);
+}
+#foco-digital-cronometro .foco-digital-cronometro__seg--a { top: 0; }
+#foco-digital-cronometro .foco-digital-cronometro__seg--g { top: 30px; }
+#foco-digital-cronometro .foco-digital-cronometro__seg--d { bottom: 0; }
+
+/* Verticais: f e b (metade de cima), e e c (metade de baixo). */
+#foco-digital-cronometro .foco-digital-cronometro__seg--b,
+#foco-digital-cronometro .foco-digital-cronometro__seg--c,
+#foco-digital-cronometro .foco-digital-cronometro__seg--e,
+#foco-digital-cronometro .foco-digital-cronometro__seg--f {
+  width: 8px;
+  height: 28px;
+  clip-path: polygon(50% 0, 100% 4px, 100% calc(100% - 4px), 50% 100%, 0 calc(100% - 4px), 0 4px);
+}
+#foco-digital-cronometro .foco-digital-cronometro__seg--f { left: 0; top: 4px; }
+#foco-digital-cronometro .foco-digital-cronometro__seg--b { right: 0; top: 4px; }
+#foco-digital-cronometro .foco-digital-cronometro__seg--e { left: 0; bottom: 4px; }
+#foco-digital-cronometro .foco-digital-cronometro__seg--c { right: 0; bottom: 4px; }
+
+/* Dois pontos entre minutos e segundos. */
+#foco-digital-cronometro .foco-digital-cronometro__dois-pontos {
+  position: relative;
+  display: block;
+  width: 8px;
+  height: 68px;
+}
+#foco-digital-cronometro .foco-digital-cronometro__dois-pontos::before,
+#foco-digital-cronometro .foco-digital-cronometro__dois-pontos::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  width: 8px;
+  height: 8px;
+  background: var(--foco-led);
+}
+#foco-digital-cronometro .foco-digital-cronometro__dois-pontos::before { top: 18px; }
+#foco-digital-cronometro .foco-digital-cronometro__dois-pontos::after { bottom: 18px; }
+
+/* Segmentos acesos por dígito. */
+#foco-digital-cronometro [data-foco-digito="0"] .foco-digital-cronometro__seg--a,
+#foco-digital-cronometro [data-foco-digito="0"] .foco-digital-cronometro__seg--b,
+#foco-digital-cronometro [data-foco-digito="0"] .foco-digital-cronometro__seg--c,
+#foco-digital-cronometro [data-foco-digito="0"] .foco-digital-cronometro__seg--d,
+#foco-digital-cronometro [data-foco-digito="0"] .foco-digital-cronometro__seg--e,
+#foco-digital-cronometro [data-foco-digito="0"] .foco-digital-cronometro__seg--f,
+#foco-digital-cronometro [data-foco-digito="1"] .foco-digital-cronometro__seg--b,
+#foco-digital-cronometro [data-foco-digito="1"] .foco-digital-cronometro__seg--c,
+#foco-digital-cronometro [data-foco-digito="2"] .foco-digital-cronometro__seg--a,
+#foco-digital-cronometro [data-foco-digito="2"] .foco-digital-cronometro__seg--b,
+#foco-digital-cronometro [data-foco-digito="2"] .foco-digital-cronometro__seg--d,
+#foco-digital-cronometro [data-foco-digito="2"] .foco-digital-cronometro__seg--e,
+#foco-digital-cronometro [data-foco-digito="2"] .foco-digital-cronometro__seg--g,
+#foco-digital-cronometro [data-foco-digito="3"] .foco-digital-cronometro__seg--a,
+#foco-digital-cronometro [data-foco-digito="3"] .foco-digital-cronometro__seg--b,
+#foco-digital-cronometro [data-foco-digito="3"] .foco-digital-cronometro__seg--c,
+#foco-digital-cronometro [data-foco-digito="3"] .foco-digital-cronometro__seg--d,
+#foco-digital-cronometro [data-foco-digito="3"] .foco-digital-cronometro__seg--g,
+#foco-digital-cronometro [data-foco-digito="4"] .foco-digital-cronometro__seg--b,
+#foco-digital-cronometro [data-foco-digito="4"] .foco-digital-cronometro__seg--c,
+#foco-digital-cronometro [data-foco-digito="4"] .foco-digital-cronometro__seg--f,
+#foco-digital-cronometro [data-foco-digito="4"] .foco-digital-cronometro__seg--g,
+#foco-digital-cronometro [data-foco-digito="5"] .foco-digital-cronometro__seg--a,
+#foco-digital-cronometro [data-foco-digito="5"] .foco-digital-cronometro__seg--c,
+#foco-digital-cronometro [data-foco-digito="5"] .foco-digital-cronometro__seg--d,
+#foco-digital-cronometro [data-foco-digito="5"] .foco-digital-cronometro__seg--f,
+#foco-digital-cronometro [data-foco-digito="5"] .foco-digital-cronometro__seg--g,
+#foco-digital-cronometro [data-foco-digito="6"] .foco-digital-cronometro__seg--a,
+#foco-digital-cronometro [data-foco-digito="6"] .foco-digital-cronometro__seg--c,
+#foco-digital-cronometro [data-foco-digito="6"] .foco-digital-cronometro__seg--d,
+#foco-digital-cronometro [data-foco-digito="6"] .foco-digital-cronometro__seg--e,
+#foco-digital-cronometro [data-foco-digito="6"] .foco-digital-cronometro__seg--f,
+#foco-digital-cronometro [data-foco-digito="6"] .foco-digital-cronometro__seg--g,
+#foco-digital-cronometro [data-foco-digito="7"] .foco-digital-cronometro__seg--a,
+#foco-digital-cronometro [data-foco-digito="7"] .foco-digital-cronometro__seg--b,
+#foco-digital-cronometro [data-foco-digito="7"] .foco-digital-cronometro__seg--c,
+#foco-digital-cronometro [data-foco-digito="8"] .foco-digital-cronometro__seg--a,
+#foco-digital-cronometro [data-foco-digito="8"] .foco-digital-cronometro__seg--b,
+#foco-digital-cronometro [data-foco-digito="8"] .foco-digital-cronometro__seg--c,
+#foco-digital-cronometro [data-foco-digito="8"] .foco-digital-cronometro__seg--d,
+#foco-digital-cronometro [data-foco-digito="8"] .foco-digital-cronometro__seg--e,
+#foco-digital-cronometro [data-foco-digito="8"] .foco-digital-cronometro__seg--f,
+#foco-digital-cronometro [data-foco-digito="8"] .foco-digital-cronometro__seg--g,
+#foco-digital-cronometro [data-foco-digito="9"] .foco-digital-cronometro__seg--a,
+#foco-digital-cronometro [data-foco-digito="9"] .foco-digital-cronometro__seg--b,
+#foco-digital-cronometro [data-foco-digito="9"] .foco-digital-cronometro__seg--c,
+#foco-digital-cronometro [data-foco-digito="9"] .foco-digital-cronometro__seg--d,
+#foco-digital-cronometro [data-foco-digito="9"] .foco-digital-cronometro__seg--f,
+#foco-digital-cronometro [data-foco-digito="9"] .foco-digital-cronometro__seg--g {
+  background: var(--foco-led);
+}
+
+/* Limite do dia atingido: o visor pisca devagar. */
+#foco-digital-cronometro[data-foco-esgotado] .foco-digital-cronometro__visor {
+  animation: foco-digital-cronometro-pisca 1.2s steps(2, jump-none) infinite;
+}
+@keyframes foco-digital-cronometro-pisca {
+  50% { opacity: 0.35; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #foco-digital-cronometro[data-foco-esgotado] .foco-digital-cronometro__visor { animation: none; }
+}
