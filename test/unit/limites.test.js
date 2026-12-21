@@ -216,3 +216,15 @@ test('bloqueioDaRota: tempo cobre qualquer rota e tem prioridade; stories só /s
   }
   assert.equal(L.bloqueioDaRota(semTempo, '/stories/a/', espera), 'tempo', 'o tempo vence o aviso de stories');
 });
+
+test('formatarDuracao mostra segundos, minutos e segundos com dois dígitos', () => {
+  assert.equal(L.formatarDuracao(0), '0 s');
+  assert.equal(L.formatarDuracao(5), '5 s');
+  assert.equal(L.formatarDuracao(60), '1 min');
+  assert.equal(L.formatarDuracao(725), '12 min 05 s');
+  assert.equal(L.formatarDuracao(L.LIMITE_SEGUNDOS), '30 min');
+  assert.equal(L.formatarDuracao(61.9), '1 min 01 s');
+  for (const ruim of [-3, NaN, Infinity, undefined, null, '7']) {
+    assert.equal(L.formatarDuracao(ruim), '0 s', String(ruim));
+  }
+});

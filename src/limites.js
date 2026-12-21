@@ -151,6 +151,16 @@ function bloqueioDaRota(estado, url, seq = sequenciaNova()) {
   return null;
 }
 
+// Duração legível: "5 s", "12 min 05 s", "30 min". Valor inválido ou negativo vira 0.
+function formatarDuracao(segundos) {
+  const total = Number.isFinite(segundos) && segundos > 0 ? Math.floor(segundos) : 0;
+  const minutos = Math.floor(total / 60);
+  const resto = total % 60;
+  if (minutos === 0) return `${resto} s`;
+  if (resto === 0) return `${minutos} min`;
+  return `${minutos} min ${doisDigitos(resto)} s`;
+}
+
 const API_LIMITES = {
   LIMITE_SEGUNDOS,
   STORIES_SEGUIDOS,
@@ -173,6 +183,7 @@ const API_LIMITES = {
   somarSegundos,
   tempoEsgotado,
   bloqueioDaRota,
+  formatarDuracao,
 };
 
 if (typeof module !== 'undefined' && module.exports) {
