@@ -141,6 +141,48 @@ test.describe('Posição do cronômetro', () => {
     { nome: '390', largura: 390, altura: 800 },
   ];
 
+  test('entra já no lugar, depois do status, e conta sem pular segundos', async ({ contexto, registro }) => {
+    await servirFeed(contexto, registro);
+    const pagina = await contexto.newPage();
+    // Grava, a cada quadro desde o início da página, quando o cronômetro fica visível e o que o visor mostra.
+    await pagina.addInitScript(() => {
+      const quadros = [];
+      window.__cron = quadros;
+      const passo = () => {
+        const c = document.getElementById('foco-digital-cronometro');
+        if (c) {
+          const visivel = c.hasAttribute('data-foco-visivel');
+          const r = c.getBoundingClientRect();
+          const mmss = [...c.querySelectorAll('[data-foco-digito]')].map((n) => n.getAttribute('data-foco-digito')).join('');
+          quadros.push({
+            visivel,
+            status: Boolean(document.querySelector('[data-foco-fluxo="status"]')),
+            top: Math.round(r.top),
+            left: Math.round(r.left),
+            s: /^\d{4}$/.test(mmss) ? Number(mmss.slice(0, 2)) * 60 + Number(mmss.slice(2)) : null,
+          });
+        }
+        requestAnimationFrame(passo);
+      };
+      requestAnimationFrame(passo);
+    });
+    await pagina.goto(FEED);
+    await gravarEstado(pagina, { segundos: 400 });
+    await expect(pagina.locator(`${CRONOMETRO}[data-foco-visivel]`)).toHaveCount(1);
+    await pagina.waitForTimeout(6000);
+    const quadros = (await pagina.evaluate(() => window.__cron)).filter((q) => q.visivel);
+    expect(quadros.length).toBeGreaterThan(0);
+    // Só aparece com o status no lugar e não se move depois de aparecer.
+    expect(quadros.every((q) => q.status)).toBe(true);
+    expect(new Set(quadros.map((q) => `${q.left},${q.top}`)).size).toBe(1);
+    // Depois de chegar ao valor gravado, avança de 1 em 1.
+    const valores = quadros.map((q) => q.s).filter((v) => v !== null && v >= 400);
+    for (let i = 1; i < valores.length; i += 1) {
+      expect(valores[i] - valores[i - 1]).toBeGreaterThanOrEqual(0);
+      expect(valores[i] - valores[i - 1]).toBeLessThanOrEqual(1);
+    }
+  });
+
   for (const t of TAMANHOS) {
     test(`fica abaixo do status, centrado na coluna do feed (${t.nome}px)`, async ({ contexto, registro }) => {
       await servirFeed(contexto, registro);

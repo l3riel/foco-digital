@@ -4,7 +4,9 @@
 // Lê o estado diário que o limites.js grava em chrome.storage.local (campo `segundos`) e mostra o tempo
 // de hoje como um relógio "MM:SS" de sete segmentos. O limites.js só grava a cada 5 s; entre uma gravação e
 // outra o cronômetro avança sozinho, segundo a segundo, enquanto a aba está visível (até MAX_ADIANTADO).
-// Fora de "/" o cronômetro some. Monta o próprio nó em document.documentElement (fora da árvore do React),
+// Só aparece (com um esmaecer curto) depois da primeira leitura e de o status "Feed bloqueado" existir, para
+// não surgir no centro da tela e pular para baixo do status nem mostrar 00:00 antes do valor real. Sem status
+// em ESPERA_STATUS_MS, aparece no lugar de reserva. Fora de "/" o cronômetro some. Monta o próprio nó em document.documentElement (fora da árvore do React),
 // sem style inline, sem rede e sem ler texto nem dados da conta.
 (() => {
   const L = globalThis.FocoLimites;
@@ -16,6 +18,8 @@
   // Quanto o cronômetro pode andar além do último valor gravado: um pouco mais que o intervalo de gravação.
   const MAX_ADIANTADO = 6;
   const SEGMENTOS = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
+  const ESPERA_STATUS_MS = 3000;
+  const SELETOR_STATUS = '[data-foco-fluxo="status"]';
 
   let raiz = null;
   let digitos = [];
@@ -24,6 +28,9 @@
   let exibido = 0;
   let intervalo = null;
   let encerrado = false;
+  let lido = false; // a primeira leitura do armazenamento já chegou
+  let montadoEm = 0;
+  let observador = null;
 
   // Depois de a extensão ser recarregada, a aba antiga perde o acesso a chrome.*.
   function contextoValido() {
@@ -66,31 +73,59 @@
     limite.textContent = `de ${L.formatarRelogio(L.LIMITE_SEGUNDOS)}`;
     raiz.append(rotulo, visor, limite);
     document.documentElement.appendChild(raiz);
+    montadoEm = Date.now();
+    vigiarStatus();
+  }
+
+  // O status nasce quando o feed.js marca a lista: observa só esse atributo, até o cronômetro aparecer.
+  function vigiarStatus() {
+    if (observador) return;
+    observador = new MutationObserver(revelar);
+    observador.observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ['data-foco-fluxo'] });
+  }
+
+  function pararDeVigiar() {
+    if (observador) observador.disconnect();
+    observador = null;
+  }
+
+  function revelar() {
+    if (!raiz || raiz.hasAttribute('data-foco-visivel') || !lido) return;
+    if (!document.querySelector(SELETOR_STATUS) && Date.now() - montadoEm < ESPERA_STATUS_MS) return;
+    pararDeVigiar();
+    raiz.setAttribute('data-foco-visivel', '');
   }
 
   function desmontar() {
+    pararDeVigiar();
     if (raiz) raiz.remove();
     raiz = null;
     digitos = [];
   }
 
   // Valor gravado mais o que passou desde então com a aba visível. Não volta para trás dentro do dia:
-  // só recua se o gravado ficar bem abaixo do exibido (virada do dia ou estado zerado).
-  function calcular() {
+  // só recua se o gravado ficar bem abaixo do exibido (virada do dia ou estado zerado). Diferença pequena
+  // anda um segundo por tique (sem saltar 2 s de uma vez quando a gravação chega); grande, salta direto.
+  function calcular(tiqueou) {
     const adiantado = visivel() ? Math.min(Math.floor((Date.now() - salvoEm) / 1000), MAX_ADIANTADO) : 0;
     const estimado = Math.min(L.LIMITE_SEGUNDOS, salvo + Math.max(0, adiantado));
-    exibido = salvo + MAX_ADIANTADO < exibido ? estimado : Math.max(exibido, estimado);
+    if (!raiz || !raiz.hasAttribute('data-foco-visivel') || salvo + MAX_ADIANTADO < exibido || estimado - exibido > MAX_ADIANTADO) {
+      exibido = estimado;
+    } else if (estimado > exibido && tiqueou) {
+      exibido += 1;
+    }
   }
 
   // Sem style inline: cada dígito recebe data-foco-digito e o CSS acende os segmentos.
-  function desenhar() {
+  function desenhar(tiqueou = false) {
     if (!raiz) return;
-    calcular();
+    calcular(tiqueou);
     const relogio = L.formatarRelogio(exibido).replace(':', '');
     const ultimos = relogio.slice(-4);
     digitos.forEach((digito, i) => digito.setAttribute('data-foco-digito', ultimos[i]));
     raiz.setAttribute('aria-label', `Instagram hoje: ${L.formatarDuracao(exibido)} de ${L.formatarDuracao(L.LIMITE_SEGUNDOS)}`);
     raiz.toggleAttribute('data-foco-esgotado', exibido >= L.LIMITE_SEGUNDOS);
+    revelar();
   }
 
   function aplicar(bruto) {
@@ -99,6 +134,7 @@
       salvo = novo;
       salvoEm = Date.now();
     }
+    lido = true;
     desenhar();
   }
 
@@ -108,7 +144,9 @@
       const lido = await chrome.storage.local.get(L.CHAVE_ARMAZENAMENTO);
       aplicar(lido[L.CHAVE_ARMAZENAMENTO]);
     } catch {
-      if (!contextoValido()) encerrar();
+      if (!contextoValido()) return encerrar();
+      lido = true; // sem leitura, mostra o que tiver em vez de ficar invisível
+      revelar();
     }
   }
 
@@ -124,7 +162,7 @@
   function tique() {
     if (encerrado) return;
     if (!emInicio()) return reavaliar();
-    desenhar();
+    desenhar(true);
     ler();
   }
 
