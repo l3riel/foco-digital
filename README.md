@@ -2,7 +2,7 @@
 
 <p align="center"><img alt="Chrome e Edge" src="https://img.shields.io/badge/Chrome_e_Edge-Manifest_V3-0E5C5A?style=flat-square&labelColor=16302F&logo=googlechrome&logoColor=white"> <img alt="JavaScript" src="https://img.shields.io/badge/JavaScript-sem_dependências-C77F2B?style=flat-square&labelColor=16302F&logo=javascript&logoColor=white"> <img alt="Testes com Playwright" src="https://img.shields.io/badge/testes-Playwright-4457B8?style=flat-square&labelColor=16302F"> <img alt="Dados enviados: nenhum" src="https://img.shields.io/badge/dados_enviados-nenhum-2F8A5B?style=flat-square&labelColor=16302F"></p>
 
-Extensão para usar o Instagram e o YouTube no computador sem cair no scroll infinito. No Instagram, ela tira os Reels, o Explorar e o feed, faz uma pausa a cada 5 stories seguidos e limita o tempo de uso, mostrando um cronômetro no lugar do feed. No YouTube, tira os Shorts. Mensagens, pesquisa, perfis e vídeos comuns continuam como sempre.
+Extensão para usar o Instagram e o YouTube no computador sem cair no scroll infinito. No Instagram, ela tira os Reels, a grade do Explorar e o feed, faz uma pausa a cada 5 stories seguidos e limita o tempo de uso, mostrando um cronômetro no lugar do feed. No YouTube, tira os Shorts. Mensagens, pesquisa, perfis e vídeos comuns continuam como sempre.
 
 **[⬇ Baixar a extensão](https://github.com/l3riel/foco-digital/releases/latest/download/foco-digital-extensao.zip)** e seguir os [4 passos da instalação](#instalar).
 
@@ -10,7 +10,8 @@ Extensão para usar o Instagram e o YouTube no computador sem cair no scroll inf
 
 | | |
 |---|---|
-| **Reels e Explorar** | somem do menu, e os endereços levam de volta ao início |
+| **Reels** | somem do menu, e os endereços levam de volta ao início |
+| **Explorar** | a pesquisa funciona (contas, hashtags, lugares), mas a grade de posts não aparece; no lugar, o cronômetro |
 | **Feed inicial** | os posts não aparecem e a página para de carregar mais; no lugar, um cronômetro mostra quanto você já usou hoje |
 | **Stories** | a cada 5 seguidos, um aviso pergunta se você quer continuar e só libera depois de 40 s (ou você sai) |
 | **Tempo** | 30 minutos por dia, somando as abas visíveis |
@@ -73,7 +74,7 @@ Salve e clique em recarregar (↻) em `chrome://extensions`. Se for mexer no có
 
 | Permissão | Para quê |
 |---|---|
-| `declarativeNetRequest` | redirecionar Reels, Explorar e Shorts |
+| `declarativeNetRequest` | redirecionar Reels e Shorts |
 | `storage` | guardar a contagem do dia: data e segundos usados (a sequência de stories fica só na aba) |
 | acesso a `www.instagram.com` | esconder o feed e mostrar os avisos |
 | acesso a `www.youtube.com` e `m.youtube.com` | esconder os Shorts; nada é contado nem guardado |
