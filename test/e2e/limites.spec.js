@@ -6,7 +6,8 @@
 // Como o relógio do content script é o real, os testes de tempo gravam o estado perto do limite e esperam
 // poucos segundos. Aba oculta, virada do dia e os 40 s de espera dos stories são simulados adiantando o Date
 // dentro desse mundo isolado (adiantarRelogio), sem gancho de teste no código da extensão.
-// A sequência de stories fica no sessionStorage da aba, que o teste lê direto na página.
+// A sequência de stories fica em chrome.storage.local (chave própria), compartilhada entre abas: o teste a lê
+// e grava pelo mundo isolado, como o estado diário.
 const { test, expect } = require('./fixtures.js');
 const L = require('../../src/limites.js');
 
@@ -78,9 +79,16 @@ const adiantarRelogio = (pagina, ms) =>
     })()`,
   );
 
-const lerSequencia = (pagina) => pagina.evaluate((chave) => JSON.parse(sessionStorage.getItem(chave)), L.CHAVE_SEQUENCIA);
+const lerSequencia = (pagina) =>
+  noMundoDaExtensao(
+    pagina,
+    `chrome.storage.local.get('${L.CHAVE_SEQUENCIA}').then((r) => r['${L.CHAVE_SEQUENCIA}'] ?? null)`,
+  );
 const gravarSequencia = (pagina, seq) =>
-  pagina.evaluate(([chave, valor]) => sessionStorage.setItem(chave, JSON.stringify(valor)), [L.CHAVE_SEQUENCIA, seq]);
+  noMundoDaExtensao(
+    pagina,
+    `chrome.storage.local.set({ ${L.CHAVE_SEQUENCIA}: ${JSON.stringify(seq)} }).then(() => true)`,
+  );
 
 const ROTAS = ['/stories/a/1/', '/stories/b/2/', '/stories/c/3/'];
 const TITULO_STORIES = 'Você já viu 3 stories seguidos';
@@ -178,45 +186,133 @@ test.describe('Stories: pausa a cada 3 seguidos', () => {
     expect((await lerSequencia(pagina)).vistos).toEqual(['a/1', 'b/2', 'c/3']);
   });
 
-  test('"Sair" leva ao feed e a sequência recomeça do zero', async ({ contexto }) => {
+  test('"Sair" leva ao feed e não zera a sequência nem a espera', async ({ contexto }) => {
     const pagina = await abrir(contexto);
     await chegarAoAviso(pagina);
+    const antes = await lerSequencia(pagina);
     await pagina.getByRole('button', { name: 'Sair' }).click();
     await expect(pagina).toHaveURL(FEED);
     await expect(pagina.locator(AVISO)).toHaveCount(0);
-    await expect.poll(async () => (await lerSequencia(pagina))?.vistos).toEqual([]);
+    const depois = await lerSequencia(pagina);
+    expect(depois.vistos).toEqual(['a/1', 'b/2', 'c/3']);
+    expect(depois.fimEspera).toBe(antes.fimEspera);
 
+    await irPara(pagina, '/stories/e/5/');
+    await expect(pagina.getByRole('alertdialog')).toContainText(TITULO_STORIES);
+  });
+
+  test('fechar e reabrir os stories (voltando ao feed) não burla a trava', async ({ contexto }) => {
+    const pagina = await abrir(contexto);
+    for (const rota of ROTAS) {
+      await irPara(pagina, rota);
+      await expect.poll(async () => (await lerSequencia(pagina))?.vistos.at(-1)).toBe(rota.replace('/stories/', '').replace(/\/$/, ''));
+      await irPara(pagina, '/'); // o Instagram real volta para "/" ao fechar o story
+    }
+    await expect(pagina.locator(AVISO)).toHaveCount(0);
+    await irPara(pagina, '/stories/d/4/');
+    await expect(pagina.getByRole('alertdialog')).toContainText(TITULO_STORIES);
+    await expect(pagina.getByRole('button', { name: 'Continuar' })).toBeDisabled();
+  });
+
+  test('com o aviso aberto, sair para o feed e reabrir um story mostra o aviso com o tempo restante', async ({ contexto }) => {
+    const pagina = await abrir(contexto);
+    await chegarAoAviso(pagina);
+    const { fimEspera } = await lerSequencia(pagina);
+    await irPara(pagina, '/');
+    await expect(pagina.locator(AVISO)).toHaveCount(0);
+    expect((await lerSequencia(pagina)).vistos).toEqual(['a/1', 'b/2', 'c/3']);
+    await pagina.waitForTimeout(3000);
+    await irPara(pagina, '/stories/e/5/');
+    const aviso = pagina.getByRole('alertdialog');
+    await expect(aviso).toContainText(TITULO_STORIES);
+    await expect(aviso.getByRole('timer')).toHaveText(/Aguarde (3[0-7]) s/);
+    expect((await lerSequencia(pagina)).fimEspera).toBe(fimEspera);
+    await expect(aviso.getByRole('button', { name: 'Continuar' })).toBeDisabled();
+  });
+
+  test('se a espera terminou enquanto ele estava fora, abrir um story libera direto', async ({ contexto }) => {
+    const pagina = await abrir(contexto);
+    await chegarAoAviso(pagina);
+    await irPara(pagina, '/');
+    await adiantarRelogio(pagina, 41_000);
+    await irPara(pagina, '/stories/e/5/');
+    await expect.poll(async () => (await lerSequencia(pagina))?.vistos).toEqual(['e/5']);
+    await expect(pagina.locator(AVISO)).toHaveCount(0);
+    expect((await lerSequencia(pagina)).fimEspera).toBeNull();
+    // o liberado é o 1º do novo lote: mais 2 passam e o seguinte abre outro aviso
+    for (const rota of ['/stories/f/6/', '/stories/g/7/']) await irPara(pagina, rota);
+    await expect.poll(async () => (await lerSequencia(pagina))?.vistos.length).toBe(3);
+    await expect(pagina.locator(AVISO)).toHaveCount(0);
+    await irPara(pagina, '/stories/h/8/');
+    await expect(pagina.getByRole('alertdialog')).toContainText(TITULO_STORIES);
+  });
+
+  test('o F5 no meio da sequência não zera a contagem', async ({ contexto }) => {
+    const pagina = await abrir(contexto);
     for (const rota of ROTAS) await irPara(pagina, rota);
     await expect.poll(async () => (await lerSequencia(pagina))?.vistos.length).toBe(3);
+    await pagina.reload();
+    await expect(pagina.locator(AVISO)).toHaveCount(0);
+    await irPara(pagina, '/stories/d/4/');
+    await expect(pagina.getByRole('alertdialog')).toContainText(TITULO_STORIES);
+  });
+
+  test('depois de 10 min sem abrir story a sequência zera', async ({ contexto }) => {
+    const pagina = await abrir(contexto);
+    for (const rota of ROTAS) await irPara(pagina, rota);
+    await expect.poll(async () => (await lerSequencia(pagina))?.vistos.length).toBe(3);
+    await irPara(pagina, '/');
+    await adiantarRelogio(pagina, L.REINICIO_SEQUENCIA_MINUTOS * 60_000 + 1000);
+    await irPara(pagina, '/stories/d/4/');
+    await expect.poll(async () => (await lerSequencia(pagina))?.vistos).toEqual(['d/4']);
     await expect(pagina.locator(AVISO)).toHaveCount(0);
   });
 
-  test('sair das rotas de stories pela SPA zera a sequência e o aviso', async ({ contexto }) => {
+  test('antes de 10 min a sequência ainda vale', async ({ contexto }) => {
+    const pagina = await abrir(contexto);
+    for (const rota of ROTAS) await irPara(pagina, rota);
+    await expect.poll(async () => (await lerSequencia(pagina))?.vistos.length).toBe(3);
+    await irPara(pagina, '/');
+    await adiantarRelogio(pagina, (L.REINICIO_SEQUENCIA_MINUTOS - 1) * 60_000);
+    await irPara(pagina, '/stories/d/4/');
+    await expect(pagina.getByRole('alertdialog')).toContainText(TITULO_STORIES);
+  });
+
+  test('sair das rotas de stories pela SPA mantém a sequência e fecha o aviso', async ({ contexto }) => {
     const pagina = await abrir(contexto);
     await chegarAoAviso(pagina);
     await irPara(pagina, '/direct/inbox/');
     await expect(pagina.locator(AVISO)).toHaveCount(0);
-    await expect.poll(async () => (await lerSequencia(pagina))?.vistos).toEqual([]);
-    for (const rota of ['/stories/x/1/', '/stories/y/2/', '/stories/z/3/']) await irPara(pagina, rota);
-    await expect.poll(async () => (await lerSequencia(pagina))?.vistos.length).toBe(3);
-    await expect(pagina.locator(AVISO)).toHaveCount(0);
+    expect((await lerSequencia(pagina)).vistos).toEqual(['a/1', 'b/2', 'c/3']);
   });
 
   test('Direct abre normalmente mesmo com uma espera guardada', async ({ contexto }) => {
     const pagina = await abrir(contexto);
-    await gravarSequencia(pagina, { vistos: ['a', 'b', 'c'], fimEspera: Date.now() + 30_000, pendente: 'd', isenta: null });
+    await gravarSequencia(pagina, { vistos: ['a', 'b', 'c'], fimEspera: Date.now() + 30_000, pendente: 'd', isenta: null, ultimoVisto: Date.now() });
     await pagina.goto(DIRECT);
     await expect(pagina.locator('#rota')).toHaveText('Rota: /direct/inbox/');
     await pagina.waitForTimeout(1500);
     await expect(pagina.locator(AVISO)).toHaveCount(0);
   });
 
-  test('a sequência é por aba: outra aba não recebe o aviso', async ({ contexto }) => {
+  test('a sequência é compartilhada: outra aba enxerga a contagem e a espera', async ({ contexto }) => {
     const a = await abrir(contexto);
     const b = await abrir(contexto);
-    await irPara(b, '/stories/a/1/');
-    await chegarAoAviso(a);
+    for (const rota of ROTAS) await irPara(a, rota);
+    await expect.poll(async () => (await lerSequencia(b))?.vistos.length).toBe(3);
     await expect(b.locator(AVISO)).toHaveCount(0);
+    // o 4º aberto na aba B abre o aviso lá, e a aba A (ainda em /stories/c/3/) o recebe pelo storage.onChanged
+    await irPara(b, '/stories/d/4/');
+    await expect(b.getByRole('alertdialog')).toContainText(TITULO_STORIES);
+    await expect(a.getByRole('alertdialog')).toContainText(TITULO_STORIES);
+    await expect(a.getByRole('timer')).toHaveText(/Aguarde (3\d|40) s/);
+
+    // uma terceira aba que abre um story durante a espera vê o aviso com o tempo restante, sem reiniciar
+    const { fimEspera } = await lerSequencia(a);
+    const c = await abrir(contexto);
+    await irPara(c, '/stories/z/9/');
+    await expect(c.getByRole('alertdialog')).toContainText(TITULO_STORIES);
+    expect((await lerSequencia(c)).fimEspera).toBe(fimEspera);
   });
 
   test('o tempo esgotado tem prioridade sobre o aviso de stories', async ({ contexto }) => {

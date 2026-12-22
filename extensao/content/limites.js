@@ -1,7 +1,8 @@
 // Content script isolado: limite diário de tempo e pausa nos stories do Instagram web.
 // A lógica pura está em lib/limites.js (FocoLimites). Aqui ficam o armazenamento, o relógio e o aviso.
 // O estado diário (data e segundos de uso) mora em chrome.storage.local, por perfil do Chrome.
-// A sequência de stories e o fim da espera moram no sessionStorage da aba: o F5 não zera nem pula a espera.
+// A sequência de stories e o fim da espera moram em chave própria do chrome.storage.local, compartilhada entre
+// abas e entre fechamentos do story: fechar e reabrir, F5 ou outra aba não zeram a trava nem pulam a espera.
 // Não lê textos nem dados da conta, não usa rede e só olha a URL e se a aba está visível.
 (() => {
   const L = globalThis.FocoLimites;
@@ -24,7 +25,7 @@
   ];
 
   let estado = L.estadoNovo();
-  let sequencia = L.sequenciaNova(); // stories seguidos desta aba e fim da espera (espelho do sessionStorage)
+  let sequencia = L.sequenciaNova(); // stories seguidos e fim da espera (espelho do armazenamento)
   let pendente = 0; // segundos contados nesta aba e ainda não gravados
   let ultimoRelogio = null; // Date.now() do último tique enquanto a aba esteve visível
   let proximaGravacao = 0;
@@ -73,14 +74,30 @@
     return tarefa();
   }
 
+  // Mesma trava, para a sequência de stories (chave própria). `alterar` recebe a sequência já normalizada
+  // (com o reinício por inatividade aplicado) e devolve a nova. Só grava se mudou.
+  async function atualizarSequenciaArmazenada(alterar) {
+    const tarefa = async () => {
+      const lido = await chrome.storage.local.get(L.CHAVE_SEQUENCIA);
+      const atual = L.normalizarSequencia(lido[L.CHAVE_SEQUENCIA], Date.now());
+      const nova = alterar(atual);
+      if (JSON.stringify(nova) !== JSON.stringify(lido[L.CHAVE_SEQUENCIA])) {
+        await chrome.storage.local.set({ [L.CHAVE_SEQUENCIA]: nova });
+      }
+      return { estado: nova };
+    };
+    if (navigator.locks && navigator.locks.request) return navigator.locks.request(TRAVA, tarefa);
+    return tarefa();
+  }
+
   // Nunca lança: falha de armazenamento devolve null; contexto invalidado desliga o script.
-  async function tentar(alterar) {
+  async function tentar(alterar, daSequencia = false) {
     if (!contextoValido()) {
       encerrar();
       return null;
     }
     try {
-      return await atualizarArmazenado(alterar);
+      return await (daSequencia ? atualizarSequenciaArmazenada(alterar) : atualizarArmazenado(alterar));
     } catch {
       if (!contextoValido()) encerrar();
       return null;
@@ -93,8 +110,9 @@
       return;
     }
     try {
-      const lido = await chrome.storage.local.get(L.CHAVE_ARMAZENAMENTO);
+      const lido = await chrome.storage.local.get([L.CHAVE_ARMAZENAMENTO, L.CHAVE_SEQUENCIA]);
       estado = L.normalizarEstado(lido[L.CHAVE_ARMAZENAMENTO], L.dataLocal());
+      sequencia = L.normalizarSequencia(lido[L.CHAVE_SEQUENCIA], Date.now());
     } catch {
       if (!contextoValido()) encerrar();
     }
@@ -139,7 +157,7 @@
     pendente = 0;
     await lerArmazenado();
     reavaliar();
-    tratarRota();
+    tratarRota(false);
   }
 
   function tique() {
@@ -149,7 +167,7 @@
       const agora = Date.now();
       if (L.dataLocal(new Date(agora)) !== estado.data) virouODia();
       if (visivel()) acumular(agora);
-      if (location.href !== ultimaUrl) tratarRota(); // reserva dos eventos de rota
+      if (location.href !== ultimaUrl) tratarRota(true); // reserva dos eventos de rota
       if (pendente > 0 && (agora >= proximaGravacao || L.tempoEsgotado(estadoEfetivo()))) gravar();
       reavaliar();
     } catch {
@@ -173,7 +191,7 @@
     if (encerrado) return;
     if (visivel()) {
       iniciarRelogio();
-      tratarRota();
+      tratarRota(false);
     } else {
       if (intervalo !== null) acumular(Date.now());
       pararRelogio();
@@ -183,47 +201,39 @@
 
   // --- Rotas e stories ---
 
-  // A sequência vive no sessionStorage (por aba, sobrevive ao F5). Sem ele, segue só na memória.
-  function lerSequencia() {
-    try {
-      const bruto = sessionStorage.getItem(L.CHAVE_SEQUENCIA);
-      sequencia = L.normalizarSequencia(bruto === null ? null : JSON.parse(bruto), Date.now());
-    } catch {
-      sequencia = L.normalizarSequencia(sequencia, Date.now());
-    }
-  }
-
-  function gravarSequencia() {
-    try {
-      sessionStorage.setItem(L.CHAVE_SEQUENCIA, JSON.stringify(sequencia));
-    } catch {
-      // sem sessionStorage, a sequência fica só na memória desta página
-    }
-  }
-
-  // A sequência não depende do armazenamento: conta desde o começo, mesmo antes de lerArmazenado terminar,
-  // para nenhum story aberto nesse intervalo escapar. O aviso só é reavaliado depois da leitura.
-  function tratarRota() {
+  // A sequência vale desde o começo, mesmo antes de lerArmazenado terminar, para nenhum story aberto nesse
+  // intervalo escapar: o espelho em memória avança na hora (o aviso não demora) e o armazenamento, que é
+  // compartilhado entre abas, confirma depois. Se o armazenamento falhar, vale o espelho. `abrindo` é false só
+  // quando o usuário voltou para uma aba que já estava na rota (não liberou a espera abrindo um story).
+  function tratarRota(abrindo = true) {
     ultimaUrl = location.href;
     if (encerrado) return;
-    if (visivel()) {
-      lerSequencia();
-      const nova = L.avancarSequencia(sequencia, location.href, Date.now());
-      if (nova !== sequencia) {
-        sequencia = nova;
-        gravarSequencia();
-      }
+    if (visivel() && L.chaveStory(location.href) !== null) {
+      const url = location.href;
+      sequencia = L.avancarSequencia(sequencia, url, Date.now(), abrindo);
+      confirmarSequencia(url, abrindo);
     }
     if (carregado) reavaliar();
   }
 
-  function continuarStories() {
-    lerSequencia();
+  async function confirmarSequencia(url, abrindo) {
+    const resultado = await tentar((atual) => L.avancarSequencia(atual, url, Date.now(), abrindo), true);
+    if (resultado && !encerrado) {
+      sequencia = resultado.estado;
+      if (carregado) reavaliar();
+    }
+  }
+
+  async function continuarStories() {
     const nova = L.liberarStories(sequencia, Date.now());
     if (nova === sequencia) return; // ainda dentro da espera
     sequencia = nova;
-    gravarSequencia();
     reavaliar();
+    const resultado = await tentar((atual) => L.liberarStories(atual, Date.now()), true);
+    if (resultado && !encerrado) {
+      sequencia = resultado.estado;
+      reavaliar();
+    }
   }
 
   // --- Aviso ---
@@ -435,14 +445,20 @@
   }
 
   function aoMudarArmazenamento(mudancas, area) {
-    if (encerrado || area !== 'local' || !mudancas[L.CHAVE_ARMAZENAMENTO]) return;
-    estado = L.normalizarEstado(mudancas[L.CHAVE_ARMAZENAMENTO].newValue, L.dataLocal());
+    if (encerrado || area !== 'local') return;
+    if (mudancas[L.CHAVE_ARMAZENAMENTO]) {
+      estado = L.normalizarEstado(mudancas[L.CHAVE_ARMAZENAMENTO].newValue, L.dataLocal());
+    }
+    if (mudancas[L.CHAVE_SEQUENCIA]) {
+      sequencia = L.normalizarSequencia(mudancas[L.CHAVE_SEQUENCIA].newValue, Date.now());
+    }
     reavaliar();
   }
 
   async function iniciar() {
-    window.addEventListener(EVENTO_ROTA, tratarRota);
-    window.addEventListener('popstate', tratarRota);
+    const aoMudarRota = () => tratarRota(true);
+    window.addEventListener(EVENTO_ROTA, aoMudarRota);
+    window.addEventListener('popstate', aoMudarRota);
     document.addEventListener('visibilitychange', aoMudarVisibilidade);
     window.addEventListener('pagehide', () => {
       if (intervalo !== null) acumular(Date.now());
@@ -455,9 +471,8 @@
     }
     if (document.documentElement) vigiarAviso();
     await lerArmazenado();
-    lerSequencia();
     carregado = true;
-    tratarRota();
+    tratarRota(true);
     iniciarRelogio();
   }
 

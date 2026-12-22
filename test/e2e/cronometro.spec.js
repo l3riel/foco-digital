@@ -4,6 +4,9 @@
 // O estado diário fica em chrome.storage.local; os testes o gravam e leem pelo mundo isolado da extensão (CDP).
 const { test, expect } = require('./fixtures.js');
 const L = require('../../src/limites.js');
+const { servirFeed } = require('./feed-simulador.js');
+const path = require('node:path');
+const fs = require('node:fs');
 
 const FEED = 'https://www.instagram.com/';
 const CRONOMETRO = '#foco-digital-cronometro';
@@ -125,4 +128,66 @@ test.describe('Cronômetro de uso', () => {
     await pagina.goto('https://www.instagram.com/direct/inbox/');
     await expect(pagina.locator(CRONOMETRO)).toHaveCount(0);
   });
+});
+
+// Posição: logo abaixo do status "Feed bloqueado", centralizado na coluna do feed, em vários tamanhos.
+// Com FOCO_CAPTURAS=<pasta> também salva uma captura de cada tamanho.
+test.describe('Posição do cronômetro', () => {
+  const STATUS = '[data-foco-fluxo="status"]';
+  const TAMANHOS = [
+    { nome: '1920', largura: 1920, altura: 911 },
+    { nome: '1366', largura: 1366, altura: 768 },
+    { nome: '1024', largura: 1024, altura: 768 },
+    { nome: '390', largura: 390, altura: 800 },
+  ];
+
+  for (const t of TAMANHOS) {
+    test(`fica abaixo do status, centrado na coluna do feed (${t.nome}px)`, async ({ contexto, registro }) => {
+      await servirFeed(contexto, registro);
+      const pagina = await contexto.newPage();
+      await pagina.setViewportSize({ width: t.largura, height: t.altura });
+      await pagina.goto(FEED);
+      await expect(pagina.locator(STATUS)).toHaveCount(1);
+      await expect(pagina.locator(CRONOMETRO)).toBeVisible();
+
+      const medir = () =>
+        pagina.evaluate(
+          ([sel, cron]) => {
+            const r = (e) => e.getBoundingClientRect();
+            const s = r(document.querySelector(sel));
+            const c = r(document.querySelector(cron));
+            const links = [...document.querySelectorAll('a[href*="/stories/"], [data-nav*="/stories/"]')].map(r);
+            const lateral = document.querySelector('#sugestoes-lateral');
+            const l = lateral && getComputedStyle(lateral).display !== 'none' ? r(lateral) : null;
+            const cruza = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+            return {
+              dx: Math.abs((c.left + c.right) / 2 - (s.left + s.right) / 2),
+              abaixo: c.top - s.bottom,
+              noStories: links.some((x) => cruza(c, x)),
+              naLateral: l ? cruza(c, l) : false,
+              dentroDaJanela: c.left >= 0 && c.right <= innerWidth && c.bottom <= innerHeight,
+            };
+          },
+          [STATUS, CRONOMETRO],
+        );
+
+      const m = await medir();
+      expect(m.dx).toBeLessThanOrEqual(8);
+      expect(m.abaixo).toBeGreaterThanOrEqual(0);
+      expect(m.noStories).toBe(false);
+      expect(m.naLateral).toBe(false);
+      expect(m.dentroDaJanela).toBe(true);
+
+      // Acompanha o layout num resize.
+      await pagina.setViewportSize({ width: t.largura - 100, height: t.altura });
+      await expect.poll(async () => (await medir()).dx).toBeLessThanOrEqual(8);
+      await pagina.setViewportSize({ width: t.largura, height: t.altura });
+
+      const pasta = process.env.FOCO_CAPTURAS;
+      if (pasta) {
+        fs.mkdirSync(pasta, { recursive: true });
+        await pagina.screenshot({ path: path.join(pasta, `cron-${t.nome}.png`) });
+      }
+    });
+  }
 });

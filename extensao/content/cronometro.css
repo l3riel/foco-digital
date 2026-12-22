@@ -1,5 +1,6 @@
 /* Cronômetro de uso do Instagram (rota "/"). O cronometro.js monta este nó fora da árvore do React
-   e o remove ao sair de "/". Fica centralizado na área do feed, sem capturar cliques.
+   e o remove ao sair de "/". Fica logo abaixo do status "Feed bloqueado", centralizado na coluna do feed
+   (ancorado ao [data-foco-fluxo="status"] pelo anchor-name do feed.css), sem capturar cliques.
    Dígitos de sete segmentos (estilo visor de LED vermelho), feitos só com CSS: cada dígito tem os
    segmentos a–g e o atributo data-foco-digito decide quais acendem. */
 
@@ -7,6 +8,7 @@
   --foco-led: #ff2d2d;
   --foco-led-apagado: rgba(255, 45, 45, 0.07);
   position: fixed;
+  /* Sem o status (ainda carregando) ou sem anchor positioning: centro da janela, a 38% do topo. */
   top: 38%;
   left: 50%;
   transform: translateX(-50%);
@@ -20,6 +22,14 @@
   font: 500 13px/1.3 system-ui, -apple-system, "Segoe UI", sans-serif;
   text-align: center;
   pointer-events: none;
+}
+
+@supports (anchor-name: --foco-status) {
+  #foco-digital-cronometro {
+    position-anchor: --foco-status;
+    top: calc(anchor(bottom, 38vh) + 12px);
+    left: anchor(center, 50vw);
+  }
 }
 
 #foco-digital-cronometro .foco-digital-cronometro__rotulo,

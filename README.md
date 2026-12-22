@@ -36,7 +36,7 @@ No iPhone, há uma versão para o Safari que bloqueia Reels e Explorar: [userscr
 
 <p align="center"><img src="docs/imagens/aviso-stories.png" alt="Aviso: Você já viu 3 stories seguidos, com a contagem de 40 s e os botões Sair e Continuar" width="49%"> <img src="docs/imagens/aviso-tempo.png" alt="Aviso: Seu tempo de Instagram de hoje acabou" width="49%"></p>
 
-Ao tentar abrir o 4º story seguido, o aviso aparece: **Sair** volta ao início na hora, e **Continuar** só libera depois de 40 s. A conta recomeça a cada 3 stories e zera quando você sai dos stories (recarregar a página não zera). Quando o tempo acaba, o Instagram inteiro fica bloqueado, inclusive as mensagens. O tempo volta à meia-noite, no horário do seu computador.
+Ao tentar abrir o 4º story seguido, o aviso aparece: **Sair** volta ao início na hora, e **Continuar** só libera depois de 40 s. A conta recomeça a cada 3 stories e vale para todas as abas: fechar e reabrir os stories, abrir outra aba ou recarregar não zera nem pula a espera. Ela só zera depois de 10 minutos sem abrir nenhum story. Se você esperou os 40 s fora dos stories, o próximo abre direto. Quando o tempo acaba, o Instagram inteiro fica bloqueado, inclusive as mensagens. O tempo volta à meia-noite, no horário do seu computador.
 
 ## Como funciona
 
@@ -63,6 +63,7 @@ Os números ficam no começo de `lib/limites.js`, na pasta da extensão:
 ```js
 const STORIES_SEGUIDOS = 3;
 const ESPERA_STORIES_SEGUNDOS = 40;
+const REINICIO_SEQUENCIA_MINUTOS = 10;
 const LIMITE_SEGUNDOS = 30 * 60; // 30 minutos
 ```
 

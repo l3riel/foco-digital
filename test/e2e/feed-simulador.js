@@ -288,7 +288,11 @@ function paginaFeed() {
   body { margin: 0; font: 14px sans-serif; }
   nav { display: flex; gap: 8px; padding: 8px; }
   .raiz { display: flex; justify-content: center; }
-  .coluna { width: 614px; }
+  .coluna { width: 614px; flex: none; }
+  .lateral-sugestoes { width: 320px; flex: none; margin-left: 64px; padding: 16px; }
+  .menu-lateral { width: 72px; flex: none; }
+  @media (max-width: 1100px) { .lateral-sugestoes { display: none; } }
+  @media (max-width: 700px) { .coluna { width: 100%; } .menu-lateral { display: none; } }
   .foto { background: #8ab; }
   .msg { display: flex; gap: 8px; padding: 8px; }
   .resultados { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px; }
@@ -309,6 +313,7 @@ function paginaFeed() {
 </nav>
 <main role="main">
   <div class="raiz">
+    <div class="menu-lateral">Menu</div>
     <div class="coluna" id="coluna">
       <div id="faixa" role="presentation" style="height:124px">
         <div role="list" aria-label="Stories">
@@ -325,6 +330,7 @@ function paginaFeed() {
         </div>
       </div>
     </div>
+    <div class="lateral-sugestoes" id="sugestoes-lateral">Sugestões para você</div>
   </div>
 </main>
 <aside id="lateral"></aside>
