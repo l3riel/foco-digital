@@ -1,0 +1,14 @@
+/* Página do Explorar (/explore/): a pesquisa funciona, a grade de posts não aparece.
+   Tudo só vale com html[data-foco-explorar], que o explorar.js põe só nessa rota.
+   Carrega no document_start: a grade nunca chega a aparecer. */
+
+/* Bloco com posts e sem a caixa de pesquisa: a grade (com o carregador de mais posts). O bloco que também
+   contém a pesquisa não casa, então ela e os resultados (contas, sem links de post) continuam visíveis. */
+html[data-foco-explorar] main div:has(a[href^="/p/"], a[href^="/reel/"]):not(:has(input)) {
+  display: none !important;
+}
+
+/* Âncora do cronômetro (cronometro.css): ele fica abaixo da caixa de pesquisa, no lugar da grade. */
+html[data-foco-explorar] main input {
+  anchor-name: --foco-status;
+}

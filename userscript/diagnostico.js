@@ -118,7 +118,7 @@ function diagMarcar(etapa) {
   diagTexto = diagComporTexto(diagSessao.etapas);
   diagGravar();
   setTimeout(function () {
-    if (diagSessao && FocoRegras.isBloqueadaUrl(location.href)) diagFinalizar('nao-mudou');
+    if (diagSessao && (FocoRegras.isBloqueadaUrl(location.href) || FocoRegras.isExplorarUrl(location.href))) diagFinalizar('nao-mudou');
   }, DIAG_PRAZO_MS);
 }
 

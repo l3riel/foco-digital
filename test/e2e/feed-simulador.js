@@ -61,6 +61,26 @@ function scriptPagina() {
     return d;
   }
 
+  // Página do Explorar, como medida no DOM real: div > [div(pesquisa) > input, div, div(bloco) > [div(grade), carregador]].
+  // Com texto na caixa, a grade sai e os resultados (contas) entram no lugar, como no site.
+  function explorar() {
+    const d = document.createElement('div');
+    d.className = 'explorar';
+    let grade = '';
+    for (let i = 1; i <= 9; i++) {
+      grade += '<a href="/p/E' + i + '/"><img src="' + IMAGEM + '" width="120" height="120" alt=""></a>';
+    }
+    d.innerHTML = '<div class="pesquisa"><div><input placeholder="Pesquisar" aria-label="Entrada da pesquisa"></div></div>' +
+      '<div></div><div class="bloco-grade"><div class="grade">' + grade + '</div>' +
+      '<div class="carregador-grade"><div role="progressbar"></div></div></div>';
+    const bloco = d.querySelector('.bloco-grade');
+    d.querySelector('input').addEventListener('input', (evento) => {
+      const atual = d.querySelector('.bloco-grade, .resultados');
+      atual.replaceWith(evento.target.value ? resultadosPesquisa() : bloco);
+    });
+    return d;
+  }
+
   function formulario() {
     const f = document.createElement('form');
     f.className = 'login';
@@ -104,6 +124,8 @@ function scriptPagina() {
     } else if (p.startsWith('/direct/')) {
       itens = [mensagens()];
       if (busca.includes('article')) itens.push(artigo(9));
+    } else if (p === '/explore/' || p === '/explore') {
+      itens = [explorar()];
     } else if (p.startsWith('/explore/search')) {
       itens = [resultadosPesquisa()];
     } else if (p.startsWith('/usuario/')) {

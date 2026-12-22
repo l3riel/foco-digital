@@ -29,8 +29,8 @@
       return /^\/reels?(\/|$)/i.test(caminho);
     }
 
-    // Só a grade do Explorar (/explore e /explore/). Subrotas (/explore/search/, /explore/tags/...)
-    // são destinos da pesquisa e ficam liberadas, assim como "/explorer" e "/usuario/explore/".
+    // Página do Explorar (/explore e /explore/), onde fica a pesquisa: abre, mas a grade de posts fica oculta
+    // (content/explorar.js). Subrotas (/explore/search/, /explore/tags/...), "/explorer" e "/usuario/explore/" não contam.
     function caminhoEhExplorar(caminho) {
       return /^\/explore\/?$/i.test(caminho);
     }
@@ -59,9 +59,9 @@
       return caminho !== null && caminhoEhExplorar(caminho);
     }
 
-    // Rotas que a extensão não deixa abrir: Reels e a grade do Explorar.
+    // Rotas que a extensão não deixa abrir: só Reels. O Explorar abre para a pesquisa funcionar.
     function isBloqueadaUrl(url) {
-      return isReelsUrl(url) || isExplorarUrl(url);
+      return isReelsUrl(url);
     }
 
     const API = {
@@ -87,6 +87,12 @@
   // não faz rede e não depende de CSP.
 
   const FEED = FocoRegras.DESTINO_FEED;
+
+  // No userscript o Explorar continua bloqueado como antes: a extensão libera a página para a pesquisa e
+  // esconde a grade com CSS (content/explorar.css), o que aqui não existe.
+  function rotaBloqueada(url) {
+    return FocoRegras.isBloqueadaUrl(url) || FocoRegras.isExplorarUrl(url);
+  }
   const ATRIBUTO_ESCONDIDO = 'data-foco-escondido';
   const ATRIBUTO_BUSCA = 'data-foco-pesquisa';
   const ESTILO_ID = 'foco-digital-estilo';
@@ -95,7 +101,7 @@
   const PADRAO_PESQUISA = /pesquisa|pesquisar|buscar|search/;
 
   // 1) Rota direta: carregamento inicial numa rota bloqueada volta ao feed.
-  if (FocoRegras.isBloqueadaUrl(location.href)) {
+  if (rotaBloqueada(location.href)) {
     location.replace(FEED);
     return;
   }
@@ -109,7 +115,7 @@
 
   // 2) Guard de URL: pega a navegação interna da SPA (popstate, mudanças no DOM e reserva por intervalo).
   function verificarRota() {
-    if (FocoRegras.isBloqueadaUrl(location.href)) irParaFeed();
+    if (rotaBloqueada(location.href)) irParaFeed();
   }
 
   function normalizarRotulo(texto) {
@@ -146,7 +152,7 @@
     const alvo = evento.target instanceof Element ? evento.target.closest('a[href]') : null;
     if (!alvo) return;
     const href = alvo.getAttribute('href');
-    if (!FocoRegras.isBloqueadaUrl(href) || ehBuscaParaExplorar(alvo, href)) return;
+    if (!rotaBloqueada(href) || ehBuscaParaExplorar(alvo, href)) return;
     evento.preventDefault();
     evento.stopImmediatePropagation();
   }, true);
@@ -189,7 +195,7 @@
     if (busca) link.setAttribute(ATRIBUTO_BUSCA, '1');
     else link.removeAttribute(ATRIBUTO_BUSCA);
 
-    const esconder = FocoRegras.isBloqueadaUrl(href) && !busca && !ehStories(href);
+    const esconder = rotaBloqueada(href) && !busca && !ehStories(href);
     if (esconder) {
       link.style.setProperty('display', 'none', 'important');
       link.setAttribute(ATRIBUTO_ESCONDIDO, '1');

@@ -103,11 +103,12 @@ test('todos os css referenciados pelo manifest existem', () => {
   }
 });
 
-test('feed.js e feed.css entram no content script do instagram.js, isolados e em document_start', () => {
+test('feed.js, explorar.js e seus css entram no content script do instagram.js, isolados e em document_start', () => {
   const entrada = manifest.content_scripts.find((c) => c.js.includes('content/instagram.js'));
   assert.ok(entrada, 'falta content script do instagram.js');
   assert.ok(entrada.js.includes('content/feed.js'), 'feed.js fora da entrada do instagram.js');
-  assert.deepEqual(entrada.css, ['content/feed.css']);
+  assert.ok(entrada.js.includes('content/explorar.js'), 'explorar.js fora da entrada do instagram.js');
+  assert.deepEqual(entrada.css, ['content/feed.css', 'content/explorar.css']);
   assert.equal(entrada.run_at, 'document_start');
   assert.equal(entrada.world, undefined, 'feed.js deve rodar no mundo isolado');
 });

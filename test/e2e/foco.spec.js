@@ -5,9 +5,14 @@ const { test, expect } = require('./fixtures.js');
 const FEED = 'https://www.instagram.com/';
 const ROTAS_COMUNS = ['/', '/direct/inbox/', '/p/ABC/', '/stories/usuario/123/', '/usuario/'];
 const ROTAS_REELS = ['/reels/', '/reels/?utm=1', '/reel/ABC123/'];
-const ROTAS_EXPLORAR = ['/explore/', '/explore/?a=1'];
-// Subrotas do Explorar (pesquisa e tags) continuam abertas.
-const ROTAS_EXPLORAR_LIBERADAS = ['/explore/search/', '/explore/search/?q=gatos', '/explore/tags/gatos/'];
+// O Explorar abre (é onde fica a pesquisa; a grade é escondida pelo explorar.css), assim como as subrotas.
+const ROTAS_EXPLORAR_LIBERADAS = [
+  '/explore/',
+  '/explore/?a=1',
+  '/explore/search/',
+  '/explore/search/?q=gatos',
+  '/explore/tags/gatos/',
+];
 
 // Nada pode sair para a rede real: o que não foi simulado é abortado e aparece aqui.
 test.afterEach(({ registro }) => {
@@ -25,18 +30,9 @@ test.describe('A1: rota direta de Reels não abre', () => {
   }
 });
 
-test.describe('A1b: rota direta da grade do Explorar não abre', () => {
-  for (const caminho of ROTAS_EXPLORAR) {
-    test(`${caminho} vai para o feed e nunca é servido`, async ({ contexto, registro }) => {
-      const pagina = await contexto.newPage();
-      await pagina.goto(`https://www.instagram.com${caminho}`);
-      await expect(pagina).toHaveURL(FEED);
-      expect(registro.servidas.filter((p) => /^\/explore\/?$/i.test(p))).toEqual([]);
-    });
-  }
-
+test.describe('A1b: o Explorar abre, para a pesquisa funcionar', () => {
   for (const caminho of ROTAS_EXPLORAR_LIBERADAS) {
-    test(`${caminho} abre e permanece (pesquisa e tags)`, async ({ contexto }) => {
+    test(`${caminho} abre e permanece`, async ({ contexto }) => {
       const pagina = await contexto.newPage();
       await pagina.goto(`https://www.instagram.com${caminho}`);
       await expect(pagina).toHaveURL(`https://www.instagram.com${caminho}`);
@@ -63,7 +59,7 @@ test.describe('A2: navegação interna para Reels volta ao feed', () => {
   });
 });
 
-test.describe('A3: rotas não-Reels preservadas e links de Reels/Explorar escondidos', () => {
+test.describe('A3: rotas não-Reels preservadas e links de Reels escondidos', () => {
   for (const caminho of ROTAS_COMUNS) {
     test(`${caminho} abre sem redirecionamento`, async ({ contexto }) => {
       const pagina = await contexto.newPage();
@@ -73,21 +69,20 @@ test.describe('A3: rotas não-Reels preservadas e links de Reels/Explorar escond
     });
   }
 
-  test('navegação SPA para Explorar (#btn-explorar) cai no feed', async ({ contexto }) => {
+  test('navegação SPA para Explorar (#btn-explorar) abre e permanece', async ({ contexto }) => {
     const pagina = await contexto.newPage();
     await pagina.goto(FEED);
     await pagina.click('#btn-explorar');
-    await expect(pagina).toHaveURL(FEED);
-    await expect(pagina.locator('#rota')).toHaveText('Rota: /');
+    await expect(pagina).toHaveURL('https://www.instagram.com/explore/');
+    await expect(pagina.locator('#rota')).toHaveText('Rota: /explore/');
   });
 
-  test('link de Reels e Explorar do menu ficam escondidos; links de busca continuam visíveis', async ({ contexto }) => {
+  test('link de Reels do menu fica escondido; Explorar e links de busca continuam visíveis', async ({ contexto }) => {
     const pagina = await contexto.newPage();
     await pagina.goto(FEED);
     await expect(pagina.locator('a[href="/reels/"]')).toHaveCount(1);
     await expect(pagina.locator('a[href="/reels/"]')).toBeHidden();
-    await expect(pagina.locator('nav a[href="/explore/"]:not([aria-label])')).toHaveCount(1);
-    await expect(pagina.locator('nav a[href="/explore/"]:not([aria-label])')).toBeHidden();
+    await expect(pagina.locator('nav a[href="/explore/"]:not([aria-label])')).toBeVisible();
     await expect(pagina.getByRole('link', { name: 'Pesquisar', exact: true })).toBeVisible();
     await expect(pagina.getByRole('link', { name: 'Pesquisa', exact: true })).toBeVisible();
     await expect(pagina.getByRole('link', { name: 'Pesquisar e explorar' })).toBeVisible();

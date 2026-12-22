@@ -1,10 +1,9 @@
-// Content script isolado: trata Reels e Explorar na navegação interna da SPA e esconde só os links.
+// Content script isolado: trata Reels na navegação interna da SPA e esconde só os links para eles.
+// O Explorar abre (é onde fica a pesquisa): a grade dele é escondida pelo explorar.css.
 // A rota direta (carregamento inicial) é tratada pelo DNR em rules/reels.json.
 (() => {
   const EVENTO_ROTA = 'foco-digital:rota';
   const ATRIBUTO_ESCONDIDO = 'data-foco-escondido';
-  // Rótulo de pesquisa: o link continua visível mesmo que aponte para /explore/.
-  const PADRAO_PESQUISA = /pesquisa|pesquisar|buscar|search/;
   let ultimaUrl = location.href;
 
   function tratarRota() {
@@ -12,22 +11,6 @@
     if (FocoRegras.isBloqueadaUrl(location.href)) {
       location.replace(FocoRegras.DESTINO_FEED);
     }
-  }
-
-  function normalizarRotulo(texto) {
-    return String(texto || '')
-      .normalize('NFD')
-      .replace(/[̀-ͯ]/g, '')
-      .toLowerCase();
-  }
-
-  function pareceBusca(link) {
-    const rotulo = [
-      link.getAttribute('aria-label'),
-      link.getAttribute('title'),
-      link.textContent,
-    ].join(' ');
-    return PADRAO_PESQUISA.test(normalizarRotulo(rotulo));
   }
 
   function ehStories(href) {
@@ -38,14 +21,10 @@
     }
   }
 
-  // Esconde só o próprio link quando o destino é Reels ou Explorar (exceto busca).
+  // Esconde só o próprio link quando o destino é Reels.
   function deveEsconder(link) {
     const href = link.getAttribute('href');
-    if (!href || ehStories(href) || !FocoRegras.isBloqueadaUrl(href)) return false;
-    if (FocoRegras.isExplorarUrl(href) && !FocoRegras.isReelsUrl(href) && pareceBusca(link)) {
-      return false;
-    }
-    return true;
+    return Boolean(href) && !ehStories(href) && FocoRegras.isBloqueadaUrl(href);
   }
 
   // Reavalia um link: esconde se o destino está bloqueado, e reexibe se ele voltou a ser permitido

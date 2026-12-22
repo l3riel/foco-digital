@@ -13,8 +13,8 @@ function caminhoEhReels(caminho) {
   return /^\/reels?(\/|$)/i.test(caminho);
 }
 
-// Só a grade do Explorar (/explore e /explore/). Subrotas (/explore/search/, /explore/tags/...)
-// são destinos da pesquisa e ficam liberadas, assim como "/explorer" e "/usuario/explore/".
+// Página do Explorar (/explore e /explore/), onde fica a pesquisa: abre, mas a grade de posts fica oculta
+// (content/explorar.js). Subrotas (/explore/search/, /explore/tags/...), "/explorer" e "/usuario/explore/" não contam.
 function caminhoEhExplorar(caminho) {
   return /^\/explore\/?$/i.test(caminho);
 }
@@ -43,9 +43,9 @@ function isExplorarUrl(url) {
   return caminho !== null && caminhoEhExplorar(caminho);
 }
 
-// Rotas que a extensão não deixa abrir: Reels e a grade do Explorar.
+// Rotas que a extensão não deixa abrir: só Reels. O Explorar abre para a pesquisa funcionar.
 function isBloqueadaUrl(url) {
-  return isReelsUrl(url) || isExplorarUrl(url);
+  return isReelsUrl(url);
 }
 
 const API = {

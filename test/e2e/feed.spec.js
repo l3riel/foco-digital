@@ -170,6 +170,42 @@ test.describe('O que não é o feed continua visível', () => {
     expect(await marcas(pagina)).toBe(0);
   });
 
+  test('/explore/ mostra a caixa de pesquisa e esconde a grade e o carregador dela', async ({ contexto }) => {
+    const pagina = await abrir(contexto, '/explore/');
+    await expect(pagina.locator('.explorar input')).toBeVisible();
+    await expect(pagina.locator('.grade a').first()).toBeAttached();
+    await expect(pagina.locator('.bloco-grade')).toBeHidden();
+    await expect(pagina.locator('.carregador-grade')).toBeHidden();
+    expect(await marcas(pagina)).toBe(0);
+  });
+
+  test('/explore/: ao pesquisar, os resultados (contas) aparecem; ao limpar, a grade segue oculta', async ({ contexto }) => {
+    const pagina = await abrir(contexto, '/explore/');
+    await pagina.locator('.explorar input').fill('conta');
+    await expect(pagina.locator('.resultados a').first()).toBeVisible();
+    await expect(pagina.locator('.resultados img').first()).toBeVisible();
+    await pagina.locator('.explorar input').fill('');
+    await expect(pagina.locator('.bloco-grade')).toBeHidden();
+  });
+
+  test('/explore/ pela SPA vindo de "/" também esconde a grade; ao sair, a marca some', async ({ contexto }) => {
+    const pagina = await abrir(contexto, '/');
+    const ir = (destino) =>
+      pagina.evaluate((d) => {
+        const link = document.createElement('a');
+        link.href = d;
+        document.body.append(link);
+        link.click();
+        link.remove();
+      }, destino);
+    await ir('/explore/');
+    await expect(pagina.locator('.explorar input')).toBeVisible();
+    await expect(pagina.locator('.bloco-grade')).toBeHidden();
+    await ir('/usuario/x/');
+    await expect(pagina.locator('.perfil img').first()).toBeVisible();
+    await expect(pagina.locator('html[data-foco-explorar]')).toHaveCount(0);
+  });
+
   test('perfil /usuario/x/ com avatares visível, sem marcas', async ({ contexto }) => {
     const pagina = await abrir(contexto, '/usuario/x/');
     await expect(pagina.locator('.perfil img').first()).toBeVisible();

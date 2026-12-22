@@ -72,10 +72,10 @@ const EXPLORAR_LIBERADO = [
   'https://exemplo.com/explore/',
 ];
 
-test('reconhece a grade do Explorar, em caminho absoluto e relativo', () => {
+test('reconhece a página do Explorar, em caminho absoluto e relativo, sem bloqueá-la', () => {
   for (const url of EXPLORAR) {
     assert.equal(isExplorarUrl(url), true, `deveria ser Explorar: ${url}`);
-    assert.equal(isBloqueadaUrl(url), true, `deveria ser bloqueada: ${url}`);
+    assert.equal(isBloqueadaUrl(url), false, `não deveria ser bloqueada (a pesquisa fica lá): ${url}`);
   }
 });
 
@@ -86,14 +86,12 @@ test('subrotas do Explorar, parecidos e outros hosts não são bloqueados', () =
   }
 });
 
-test('isBloqueadaUrl cobre Reels e Explorar, e mantém o feed liberado', () => {
+test('isBloqueadaUrl cobre só Reels e mantém o feed liberado', () => {
   for (const url of REELS) {
     assert.equal(isBloqueadaUrl(url), true, `deveria ser bloqueada: ${url}`);
   }
   for (const url of NAO_REELS) {
-    if (!EXPLORAR.includes(url)) {
-      assert.equal(isBloqueadaUrl(url), false, `não deveria ser bloqueada: ${url}`);
-    }
+    assert.equal(isBloqueadaUrl(url), false, `não deveria ser bloqueada: ${url}`);
   }
   assert.equal(isBloqueadaUrl(DESTINO_FEED), false);
   assert.equal(isBloqueadaUrl('http://['), false);
