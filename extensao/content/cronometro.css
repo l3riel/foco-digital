@@ -22,6 +22,17 @@
   font: 500 13px/1.3 system-ui, -apple-system, "Segoe UI", sans-serif;
   text-align: center;
   pointer-events: none;
+  /* Invisível até o cronometro.js pôr data-foco-visivel (valor lido e status no lugar): entra sem pular. */
+  opacity: 0;
+  transition: opacity 0.25s ease-out;
+}
+
+#foco-digital-cronometro[data-foco-visivel] {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #foco-digital-cronometro { transition: none; }
 }
 
 @supports (anchor-name: --foco-status) {

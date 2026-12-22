@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Foco Digital (protótipo)",
-  "version": "0.5.1",
-  "description": "Tira Reels e o feed do Instagram e os Shorts do YouTube, pausa a cada 3 stories e limita o Instagram a 30 min por dia.",
+  "version": "0.5.2",
+  "description": "Tira Reels e o feed do Instagram e os Shorts do YouTube, pausa a cada 5 stories e limita o Instagram a 30 min por dia.",
   "permissions": ["declarativeNetRequest", "storage"],
   "host_permissions": [
     "https://www.instagram.com/*",
