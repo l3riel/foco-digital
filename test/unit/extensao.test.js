@@ -112,8 +112,8 @@ test('feed.js e feed.css entram no content script do instagram.js, isolados e em
   assert.equal(entrada.world, undefined, 'feed.js deve rodar no mundo isolado');
 });
 
-test('versão da extensão é 0.5.1 e a descrição cita o feed, os Shorts e os limites', () => {
-  assert.equal(manifest.version, '0.5.1');
+test('versão da extensão é 0.5.2 e a descrição cita o feed, os Shorts e os limites', () => {
+  assert.equal(manifest.version, '0.5.2');
   assert.match(manifest.description, /Shorts/);
   assert.match(manifest.description, /feed/);
   assert.match(manifest.description, /stories/);
