@@ -7,7 +7,7 @@
 const LIMITE_SEGUNDOS = 30 * 60;
 // Pausa nos stories: ao tentar abrir o próximo depois de STORIES_SEGUIDOS diferentes em sequência,
 // o aviso segura o usuário por ESPERA_STORIES_SEGUNDOS antes de liberar o "Continuar".
-const STORIES_SEGUIDOS = 3;
+const STORIES_SEGUIDOS = 5;
 const ESPERA_STORIES_SEGUNDOS = 40;
 // A sequência de stories é compartilhada entre abas e entre fechamentos (chrome.storage.local, chave própria):
 // fechar e reabrir o story, ou abrir outra aba, não zera a trava. Ela só zera depois de
@@ -154,7 +154,7 @@ function avancarSequencia(seq, url, agora = Date.now(), abrindo = true) {
 }
 
 // "Continuar": só vale depois da espera. O story liberado é o primeiro do novo lote, então o próximo aviso
-// vem de novo depois de STORIES_SEGUIDOS (o liberado e mais dois).
+// vem de novo depois de STORIES_SEGUIDOS (o liberado e mais quatro).
 function liberarStories(seq, agora = Date.now()) {
   if (seq.fimEspera === null || esperaRestante(seq, agora) > 0) return seq;
   return { vistos: seq.pendente === null ? [] : [seq.pendente], fimEspera: null, pendente: null, isenta: null, ultimoVisto: agora };

@@ -86,7 +86,7 @@ test('lib/regras.js e lib/limites.js carregam juntos no mesmo escopo global', ()
     vm.runInContext(codigo, contexto, { filename: arquivo });
   }
   assert.equal(typeof contexto.FocoRegras.isBloqueadaUrl, 'function');
-  assert.equal(contexto.FocoLimites.STORIES_SEGUIDOS, 3);
+  assert.equal(contexto.FocoLimites.STORIES_SEGUIDOS, 5);
 });
 
 test('script de navegação de página roda no mundo MAIN', () => {

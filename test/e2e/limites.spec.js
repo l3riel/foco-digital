@@ -90,15 +90,15 @@ const gravarSequencia = (pagina, seq) =>
     `chrome.storage.local.set({ ${L.CHAVE_SEQUENCIA}: ${JSON.stringify(seq)} }).then(() => true)`,
   );
 
-const ROTAS = ['/stories/a/1/', '/stories/b/2/', '/stories/c/3/'];
-const TITULO_STORIES = 'Você já viu 3 stories seguidos';
+const ROTAS = ['/stories/a/1/', '/stories/b/2/', '/stories/c/3/', '/stories/d/4/', '/stories/e/5/'];
+const TITULO_STORIES = 'Você já viu 5 stories seguidos';
 
-// Vê 3 stories diferentes (sem aviso) e tenta o 4º, que abre a espera.
+// Vê 5 stories diferentes (sem aviso) e tenta o 6º, que abre a espera.
 async function chegarAoAviso(pagina) {
   for (const rota of ROTAS) await irPara(pagina, rota);
-  await expect.poll(async () => (await lerSequencia(pagina))?.vistos.length).toBe(3);
+  await expect.poll(async () => (await lerSequencia(pagina))?.vistos.length).toBe(5);
   await expect(pagina.locator(AVISO)).toHaveCount(0);
-  await irPara(pagina, '/stories/d/4/');
+  await irPara(pagina, '/stories/f/6/');
   await expect(pagina.getByRole('alertdialog')).toBeVisible();
 }
 
@@ -111,8 +111,8 @@ async function abrir(contexto, url = FEED) {
   return pagina;
 }
 
-test.describe('Stories: pausa a cada 3 seguidos', () => {
-  test('3 stories passam e o 4º diferente abre o aviso com espera de 40 s', async ({ contexto }) => {
+test.describe('Stories: pausa a cada 5 seguidos', () => {
+  test('5 stories passam e o 6º diferente abre o aviso com espera de 40 s', async ({ contexto }) => {
     const pagina = await abrir(contexto);
     await chegarAoAviso(pagina);
     const aviso = pagina.getByRole('alertdialog');
@@ -122,7 +122,7 @@ test.describe('Stories: pausa a cada 3 seguidos', () => {
     await expect(aviso.getByRole('button', { name: 'Sair' })).toBeEnabled();
     await expect(aviso.getByRole('button', { name: 'Sair' })).toBeFocused();
     await expect(aviso.getByRole('button', { name: 'Continuar' })).toBeDisabled();
-    expect((await lerSequencia(pagina)).vistos).toEqual(['a/1', 'b/2', 'c/3']);
+    expect((await lerSequencia(pagina)).vistos).toEqual(['a/1', 'b/2', 'c/3', 'd/4', 'e/5']);
     // Não existe mais contagem diária: o estado do dia guarda só data e segundos.
     await expect.poll(async () => Object.keys((await lerEstado(pagina)) ?? {}).sort(), { timeout: 9000 }).toEqual(['data', 'segundos']);
   });
@@ -160,14 +160,14 @@ test.describe('Stories: pausa a cada 3 seguidos', () => {
     await expect(aviso.getByRole('button', { name: 'Continuar' })).toBeEnabled({ timeout: 4000 });
     await aviso.getByRole('button', { name: 'Continuar' }).click();
     await expect(pagina.locator(AVISO)).toHaveCount(0);
-    await expect(pagina).toHaveURL('https://www.instagram.com/stories/d/4/');
+    await expect(pagina).toHaveURL('https://www.instagram.com/stories/f/6/');
 
-    // Recomeça: o liberado conta como o 1º do novo lote, mais 2 passam sem aviso e o seguinte abre outro.
-    await expect.poll(async () => (await lerSequencia(pagina))?.vistos).toEqual(['d/4']);
-    for (const rota of ['/stories/e/5/', '/stories/f/6/']) await irPara(pagina, rota);
-    await expect.poll(async () => (await lerSequencia(pagina))?.vistos.length).toBe(3);
+    // Recomeça: o liberado conta como o 1º do novo lote, mais 4 passam sem aviso e o seguinte abre outro.
+    await expect.poll(async () => (await lerSequencia(pagina))?.vistos).toEqual(['f/6']);
+    for (const rota of ['/stories/g/7/', '/stories/h/8/', '/stories/x/1/', '/stories/y/2/']) await irPara(pagina, rota);
+    await expect.poll(async () => (await lerSequencia(pagina))?.vistos.length).toBe(5);
     await expect(pagina.locator(AVISO)).toHaveCount(0);
-    await irPara(pagina, '/stories/g/7/');
+    await irPara(pagina, '/stories/i/9/');
     await expect(pagina.getByRole('alertdialog')).toContainText(TITULO_STORIES);
     await expect(pagina.getByRole('button', { name: 'Continuar' })).toBeDisabled();
   });
@@ -183,7 +183,7 @@ test.describe('Stories: pausa a cada 3 seguidos', () => {
     await expect(aviso.getByRole('button', { name: 'Continuar' })).toBeDisabled();
     // Passaram ~3 s reais (o adiantamento sumiu com o recarregamento): a espera não voltou a 40 s.
     await expect(aviso.getByRole('timer')).toHaveText(/Aguarde (3[0-7]) s/);
-    expect((await lerSequencia(pagina)).vistos).toEqual(['a/1', 'b/2', 'c/3']);
+    expect((await lerSequencia(pagina)).vistos).toEqual(['a/1', 'b/2', 'c/3', 'd/4', 'e/5']);
   });
 
   test('"Sair" leva ao feed e não zera a sequência nem a espera', async ({ contexto }) => {
@@ -194,10 +194,10 @@ test.describe('Stories: pausa a cada 3 seguidos', () => {
     await expect(pagina).toHaveURL(FEED);
     await expect(pagina.locator(AVISO)).toHaveCount(0);
     const depois = await lerSequencia(pagina);
-    expect(depois.vistos).toEqual(['a/1', 'b/2', 'c/3']);
+    expect(depois.vistos).toEqual(['a/1', 'b/2', 'c/3', 'd/4', 'e/5']);
     expect(depois.fimEspera).toBe(antes.fimEspera);
 
-    await irPara(pagina, '/stories/e/5/');
+    await irPara(pagina, '/stories/g/7/');
     await expect(pagina.getByRole('alertdialog')).toContainText(TITULO_STORIES);
   });
 
@@ -209,7 +209,7 @@ test.describe('Stories: pausa a cada 3 seguidos', () => {
       await irPara(pagina, '/'); // o Instagram real volta para "/" ao fechar o story
     }
     await expect(pagina.locator(AVISO)).toHaveCount(0);
-    await irPara(pagina, '/stories/d/4/');
+    await irPara(pagina, '/stories/f/6/');
     await expect(pagina.getByRole('alertdialog')).toContainText(TITULO_STORIES);
     await expect(pagina.getByRole('button', { name: 'Continuar' })).toBeDisabled();
   });
@@ -220,9 +220,9 @@ test.describe('Stories: pausa a cada 3 seguidos', () => {
     const { fimEspera } = await lerSequencia(pagina);
     await irPara(pagina, '/');
     await expect(pagina.locator(AVISO)).toHaveCount(0);
-    expect((await lerSequencia(pagina)).vistos).toEqual(['a/1', 'b/2', 'c/3']);
+    expect((await lerSequencia(pagina)).vistos).toEqual(['a/1', 'b/2', 'c/3', 'd/4', 'e/5']);
     await pagina.waitForTimeout(3000);
-    await irPara(pagina, '/stories/e/5/');
+    await irPara(pagina, '/stories/g/7/');
     const aviso = pagina.getByRole('alertdialog');
     await expect(aviso).toContainText(TITULO_STORIES);
     await expect(aviso.getByRole('timer')).toHaveText(/Aguarde (3[0-7]) s/);
@@ -235,46 +235,46 @@ test.describe('Stories: pausa a cada 3 seguidos', () => {
     await chegarAoAviso(pagina);
     await irPara(pagina, '/');
     await adiantarRelogio(pagina, 41_000);
-    await irPara(pagina, '/stories/e/5/');
-    await expect.poll(async () => (await lerSequencia(pagina))?.vistos).toEqual(['e/5']);
+    await irPara(pagina, '/stories/g/7/');
+    await expect.poll(async () => (await lerSequencia(pagina))?.vistos).toEqual(['g/7']);
     await expect(pagina.locator(AVISO)).toHaveCount(0);
     expect((await lerSequencia(pagina)).fimEspera).toBeNull();
-    // o liberado é o 1º do novo lote: mais 2 passam e o seguinte abre outro aviso
-    for (const rota of ['/stories/f/6/', '/stories/g/7/']) await irPara(pagina, rota);
-    await expect.poll(async () => (await lerSequencia(pagina))?.vistos.length).toBe(3);
+    // o liberado é o 1º do novo lote: mais 4 passam e o seguinte abre outro aviso
+    for (const rota of ['/stories/h/8/', '/stories/i/9/', '/stories/x/1/', '/stories/y/2/']) await irPara(pagina, rota);
+    await expect.poll(async () => (await lerSequencia(pagina))?.vistos.length).toBe(5);
     await expect(pagina.locator(AVISO)).toHaveCount(0);
-    await irPara(pagina, '/stories/h/8/');
+    await irPara(pagina, '/stories/j/10/');
     await expect(pagina.getByRole('alertdialog')).toContainText(TITULO_STORIES);
   });
 
   test('o F5 no meio da sequência não zera a contagem', async ({ contexto }) => {
     const pagina = await abrir(contexto);
     for (const rota of ROTAS) await irPara(pagina, rota);
-    await expect.poll(async () => (await lerSequencia(pagina))?.vistos.length).toBe(3);
+    await expect.poll(async () => (await lerSequencia(pagina))?.vistos.length).toBe(5);
     await pagina.reload();
     await expect(pagina.locator(AVISO)).toHaveCount(0);
-    await irPara(pagina, '/stories/d/4/');
+    await irPara(pagina, '/stories/f/6/');
     await expect(pagina.getByRole('alertdialog')).toContainText(TITULO_STORIES);
   });
 
   test('depois de 10 min sem abrir story a sequência zera', async ({ contexto }) => {
     const pagina = await abrir(contexto);
     for (const rota of ROTAS) await irPara(pagina, rota);
-    await expect.poll(async () => (await lerSequencia(pagina))?.vistos.length).toBe(3);
+    await expect.poll(async () => (await lerSequencia(pagina))?.vistos.length).toBe(5);
     await irPara(pagina, '/');
     await adiantarRelogio(pagina, L.REINICIO_SEQUENCIA_MINUTOS * 60_000 + 1000);
-    await irPara(pagina, '/stories/d/4/');
-    await expect.poll(async () => (await lerSequencia(pagina))?.vistos).toEqual(['d/4']);
+    await irPara(pagina, '/stories/f/6/');
+    await expect.poll(async () => (await lerSequencia(pagina))?.vistos).toEqual(['f/6']);
     await expect(pagina.locator(AVISO)).toHaveCount(0);
   });
 
   test('antes de 10 min a sequência ainda vale', async ({ contexto }) => {
     const pagina = await abrir(contexto);
     for (const rota of ROTAS) await irPara(pagina, rota);
-    await expect.poll(async () => (await lerSequencia(pagina))?.vistos.length).toBe(3);
+    await expect.poll(async () => (await lerSequencia(pagina))?.vistos.length).toBe(5);
     await irPara(pagina, '/');
     await adiantarRelogio(pagina, (L.REINICIO_SEQUENCIA_MINUTOS - 1) * 60_000);
-    await irPara(pagina, '/stories/d/4/');
+    await irPara(pagina, '/stories/f/6/');
     await expect(pagina.getByRole('alertdialog')).toContainText(TITULO_STORIES);
   });
 
@@ -283,7 +283,7 @@ test.describe('Stories: pausa a cada 3 seguidos', () => {
     await chegarAoAviso(pagina);
     await irPara(pagina, '/direct/inbox/');
     await expect(pagina.locator(AVISO)).toHaveCount(0);
-    expect((await lerSequencia(pagina)).vistos).toEqual(['a/1', 'b/2', 'c/3']);
+    expect((await lerSequencia(pagina)).vistos).toEqual(['a/1', 'b/2', 'c/3', 'd/4', 'e/5']);
   });
 
   test('Direct abre normalmente mesmo com uma espera guardada', async ({ contexto }) => {
@@ -299,10 +299,10 @@ test.describe('Stories: pausa a cada 3 seguidos', () => {
     const a = await abrir(contexto);
     const b = await abrir(contexto);
     for (const rota of ROTAS) await irPara(a, rota);
-    await expect.poll(async () => (await lerSequencia(b))?.vistos.length).toBe(3);
+    await expect.poll(async () => (await lerSequencia(b))?.vistos.length).toBe(5);
     await expect(b.locator(AVISO)).toHaveCount(0);
     // o 4º aberto na aba B abre o aviso lá, e a aba A (ainda em /stories/c/3/) o recebe pelo storage.onChanged
-    await irPara(b, '/stories/d/4/');
+    await irPara(b, '/stories/f/6/');
     await expect(b.getByRole('alertdialog')).toContainText(TITULO_STORIES);
     await expect(a.getByRole('alertdialog')).toContainText(TITULO_STORIES);
     await expect(a.getByRole('timer')).toHaveText(/Aguarde (3\d|40) s/);
@@ -528,7 +528,7 @@ test.describe('Falhas', () => {
         return true;
       })()`,
     );
-    for (const rota of ['/stories/a/1/', '/stories/b/2/', '/stories/c/3/', '/stories/d/4/']) {
+    for (const rota of ['/stories/a/1/', '/stories/b/2/', '/stories/c/3/', '/stories/d/4/', '/stories/e/5/', '/stories/f/6/']) {
       await irPara(pagina, rota);
     }
     await expect(pagina.getByRole('alertdialog')).toContainText(TITULO_STORIES);
