@@ -35,12 +35,11 @@ test.describe('Stories preservados na faixa e no menu', () => {
     await expect(pagina.locator('#rota')).toHaveText('Rota: /stories/outra/456/');
   });
 
-  test('Story no menu fica visível enquanto Explorar e Reels do menu ficam escondidos', async ({ contexto }) => {
+  test('Story no menu fica visível enquanto Reels do menu fica escondido', async ({ contexto }) => {
     const pagina = await contexto.newPage();
     await pagina.goto(FEED);
     await expect(pagina.getByRole('link', { name: 'Story no menu' })).toBeVisible();
     await expect(pagina.locator('nav a[href="/reels/"]')).toBeHidden();
-    await expect(pagina.locator('nav a[href="/explore/"]:not([aria-label])')).toBeHidden();
   });
 
   test('rota direta de Stories abre e permanece', async ({ contexto, registro }) => {
@@ -66,7 +65,7 @@ test.describe('Explorar: pesquisa e subrotas liberadas', () => {
     await expect(pagina.locator('#rota')).toHaveText('Rota: /explore/tags/gatos/');
   });
 
-  test('link de busca que aponta para /explore/ continua visível (limite documentado)', async ({ contexto }) => {
+  test('link de busca que aponta para /explore/ continua visível', async ({ contexto }) => {
     const pagina = await contexto.newPage();
     await pagina.goto(FEED);
     await expect(pagina.getByRole('link', { name: 'Pesquisar e explorar' })).toBeVisible();

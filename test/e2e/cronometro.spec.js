@@ -123,6 +123,29 @@ test.describe('Cronômetro de uso', () => {
     await expect(pagina.locator(CRONOMETRO)).toHaveCount(0);
   });
 
+  test('no Explorar fica abaixo da caixa de pesquisa e sai da frente enquanto se pesquisa', async ({ contexto, registro }) => {
+    await servirFeed(contexto, registro);
+    const pagina = await contexto.newPage();
+    await pagina.goto('https://www.instagram.com/explore/');
+    await expect(pagina.locator(CRONOMETRO)).toBeVisible();
+    const posicao = await pagina.evaluate((cron) => {
+      const i = document.querySelector('main input').getBoundingClientRect();
+      const c = document.querySelector(cron).getBoundingClientRect();
+      return { abaixo: c.top - i.bottom, dx: Math.abs((c.left + c.right) / 2 - (i.left + i.right) / 2) };
+    }, CRONOMETRO);
+    expect(posicao.abaixo).toBeGreaterThanOrEqual(0);
+    expect(posicao.dx).toBeLessThanOrEqual(8);
+
+    await pagina.locator('main input').focus();
+    await expect(pagina.locator(CRONOMETRO)).toBeHidden();
+    await pagina.locator('main input').fill('conta');
+    await pagina.locator('main input').blur();
+    await expect(pagina.locator(CRONOMETRO)).toBeHidden();
+    await pagina.locator('main input').fill('');
+    await pagina.locator('main input').blur();
+    await expect(pagina.locator(CRONOMETRO)).toBeVisible();
+  });
+
   test('não aparece em outra rota aberta direto', async ({ contexto }) => {
     const pagina = await contexto.newPage();
     await pagina.goto('https://www.instagram.com/direct/inbox/');

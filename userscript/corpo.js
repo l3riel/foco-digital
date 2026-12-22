@@ -4,6 +4,12 @@
 // não faz rede e não depende de CSP.
 
 const FEED = FocoRegras.DESTINO_FEED;
+
+// No userscript o Explorar continua bloqueado como antes: a extensão libera a página para a pesquisa e
+// esconde a grade com CSS (content/explorar.css), o que aqui não existe.
+function rotaBloqueada(url) {
+  return FocoRegras.isBloqueadaUrl(url) || FocoRegras.isExplorarUrl(url);
+}
 const ATRIBUTO_ESCONDIDO = 'data-foco-escondido';
 const ATRIBUTO_BUSCA = 'data-foco-pesquisa';
 const ESTILO_ID = 'foco-digital-estilo';
@@ -12,7 +18,7 @@ const INTERVALO_MS = 500;
 const PADRAO_PESQUISA = /pesquisa|pesquisar|buscar|search/;
 
 // 1) Rota direta: carregamento inicial numa rota bloqueada volta ao feed.
-if (FocoRegras.isBloqueadaUrl(location.href)) {
+if (rotaBloqueada(location.href)) {
   location.replace(FEED);
   return;
 }
@@ -26,7 +32,7 @@ function irParaFeed() {
 
 // 2) Guard de URL: pega a navegação interna da SPA (popstate, mudanças no DOM e reserva por intervalo).
 function verificarRota() {
-  if (FocoRegras.isBloqueadaUrl(location.href)) irParaFeed();
+  if (rotaBloqueada(location.href)) irParaFeed();
 }
 
 function normalizarRotulo(texto) {
@@ -63,7 +69,7 @@ window.addEventListener('click', (evento) => {
   const alvo = evento.target instanceof Element ? evento.target.closest('a[href]') : null;
   if (!alvo) return;
   const href = alvo.getAttribute('href');
-  if (!FocoRegras.isBloqueadaUrl(href) || ehBuscaParaExplorar(alvo, href)) return;
+  if (!rotaBloqueada(href) || ehBuscaParaExplorar(alvo, href)) return;
   evento.preventDefault();
   evento.stopImmediatePropagation();
 }, true);
@@ -106,7 +112,7 @@ function atualizarLink(link) {
   if (busca) link.setAttribute(ATRIBUTO_BUSCA, '1');
   else link.removeAttribute(ATRIBUTO_BUSCA);
 
-  const esconder = FocoRegras.isBloqueadaUrl(href) && !busca && !ehStories(href);
+  const esconder = rotaBloqueada(href) && !busca && !ehStories(href);
   if (esconder) {
     link.style.setProperty('display', 'none', 'important');
     link.setAttribute(ATRIBUTO_ESCONDIDO, '1');

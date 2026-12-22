@@ -1,4 +1,5 @@
-// Content script isolado: cronômetro de uso do Instagram no lugar do feed bloqueado (rota "/").
+// Content script isolado: cronômetro de uso do Instagram no lugar do feed bloqueado (rota "/") e da grade
+// do Explorar (/explore/, abaixo da caixa de pesquisa; o cronometro.css o esconde enquanto a pesquisa está em uso).
 // FocoLimites vem do lib/limites.js carregado pela entrada do limites.js (mesmo mundo isolado, que vem antes
 // no manifest): carregá-lo de novo aqui repetiria os `const` globais e derrubaria o script.
 // Lê o estado diário que o limites.js grava em chrome.storage.local (campo `segundos`) e mostra o tempo
@@ -6,7 +7,7 @@
 // outra o cronômetro avança sozinho, segundo a segundo, enquanto a aba está visível (até MAX_ADIANTADO).
 // Só aparece (com um esmaecer curto) depois da primeira leitura e de o status "Feed bloqueado" existir, para
 // não surgir no centro da tela e pular para baixo do status nem mostrar 00:00 antes do valor real. Sem status
-// em ESPERA_STATUS_MS, aparece no lugar de reserva. Fora de "/" o cronômetro some. Monta o próprio nó em document.documentElement (fora da árvore do React),
+// em ESPERA_STATUS_MS, aparece no lugar de reserva. Fora de "/" e de /explore/ o cronômetro some. Monta o próprio nó em document.documentElement (fora da árvore do React),
 // sem style inline, sem rede e sem ler texto nem dados da conta.
 (() => {
   const L = globalThis.FocoLimites;
@@ -19,7 +20,8 @@
   const MAX_ADIANTADO = 6;
   const SEGMENTOS = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
   const ESPERA_STATUS_MS = 3000;
-  const SELETOR_STATUS = '[data-foco-fluxo="status"]';
+  // O que o cronômetro espera para aparecer: o status do feed ou, no Explorar, a caixa de pesquisa.
+  const SELETOR_STATUS = '[data-foco-fluxo="status"], html[data-foco-explorar] main input';
 
   let raiz = null;
   let digitos = [];
@@ -31,6 +33,7 @@
   let lido = false; // a primeira leitura do armazenamento já chegou
   let montadoEm = 0;
   let observador = null;
+  let rota = ''; // rota em que o cronômetro foi montado
 
   // Depois de a extensão ser recarregada, a aba antiga perde o acesso a chrome.*.
   function contextoValido() {
@@ -41,7 +44,8 @@
     }
   }
 
-  const emInicio = () => location.pathname === '/';
+  // Início ou Explorar (mesma regra do lib/regras.js, que não carrega neste content script).
+  const emInicio = () => location.pathname === '/' || /^\/explore\/?$/i.test(location.pathname);
   const visivel = () => document.visibilityState === 'visible';
 
   function criar(tag, classe) {
@@ -74,6 +78,7 @@
     raiz.append(rotulo, visor, limite);
     document.documentElement.appendChild(raiz);
     montadoEm = Date.now();
+    rota = location.pathname;
     vigiarStatus();
   }
 
@@ -81,7 +86,7 @@
   function vigiarStatus() {
     if (observador) return;
     observador = new MutationObserver(revelar);
-    observador.observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ['data-foco-fluxo'] });
+    observador.observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-foco-fluxo', 'data-foco-explorar'] });
   }
 
   function pararDeVigiar() {
@@ -174,6 +179,8 @@
       intervalo = null;
       return;
     }
+    // Troca entre início e Explorar: remonta, para esperar a âncora da nova página em vez de pular até ela.
+    if (raiz && rota !== location.pathname) desmontar();
     // O corpo ainda pode não existir em document_start: documentElement já basta.
     montar();
     desenhar();

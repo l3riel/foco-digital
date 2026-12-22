@@ -54,27 +54,14 @@ test('regex de reels.json casa Reels e não casa o feed', () => {
   }
 });
 
-test('regra 2 de reels.json casa só a grade do Explorar', () => {
-  const regra = carregarRegras('reels.json').find((r) => r.id === 2);
-  assert.ok(regra, 'reels.json deve ter a regra id 2 (Explorar)');
-  assert.equal(regra.priority, 1);
-  const regex = new RegExp(regra.condition.regexFilter, 'i');
+test('reels.json não bloqueia o Explorar: a página abre para a pesquisa', () => {
+  const regras = carregarRegras('reels.json');
+  assert.equal(regras.length, 1, 'reels.json deve ter só a regra de Reels');
+  const regex = new RegExp(regras[0].condition.regexFilter, 'i');
   for (const url of [
     'https://www.instagram.com/explore/',
     'https://instagram.com/explore',
-    'https://www.instagram.com/EXPLORE/?x=1',
-    'https://www.instagram.com/explore/#topo',
-  ]) {
-    assert.ok(regex.test(url), `deveria casar: ${url}`);
-  }
-  for (const url of [
-    'https://www.instagram.com/',
     'https://www.instagram.com/explore/search/',
-    'https://www.instagram.com/explore/tags/gatos/',
-    'https://www.instagram.com/explorer',
-    'https://www.instagram.com/explore_x/',
-    'https://www.instagram.com/usuario/explore/',
-    'https://www.instagram.com/stories/usuario/123/',
   ]) {
     assert.ok(!regex.test(url), `não deveria casar: ${url}`);
   }

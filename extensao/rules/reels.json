@@ -4,23 +4,15 @@
     "priority": 1,
     "action": {
       "type": "redirect",
-      "redirect": { "url": "https://www.instagram.com/" }
+      "redirect": {
+        "url": "https://www.instagram.com/"
+      }
     },
     "condition": {
       "regexFilter": "^https?://(www\\.)?instagram\\.com/reels?(/|[?#]|$)",
-      "resourceTypes": ["main_frame"]
-    }
-  },
-  {
-    "id": 2,
-    "priority": 1,
-    "action": {
-      "type": "redirect",
-      "redirect": { "url": "https://www.instagram.com/" }
-    },
-    "condition": {
-      "regexFilter": "^https?://(www\\.)?instagram\\.com/explore/?([?#]|$)",
-      "resourceTypes": ["main_frame"]
+      "resourceTypes": [
+        "main_frame"
+      ]
     }
   }
 ]
