@@ -30,6 +30,15 @@ html[data-foco-inicio] [data-foco-fluxo="status"]::before {
   font-size: 14px;
   color: inherit;
   opacity: 0.6;
+  animation: foco-digital-status-entra 0.25s ease-out;
+}
+
+@keyframes foco-digital-status-entra {
+  from { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-foco-inicio] [data-foco-fluxo="status"]::before { animation: none; }
 }
 
 /* Carregador de lotes oculto: sem ele a página para de pedir mais conteúdo. */
