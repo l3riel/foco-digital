@@ -31,6 +31,13 @@
   opacity: 1;
 }
 
+/* No Explorar, enquanto a pesquisa está em uso (campo focado ou com texto), os resultados ficam no lugar
+   da grade: o cronômetro sai da frente. */
+html[data-foco-explorar]:has(main input:focus, main input:not(:placeholder-shown)) #foco-digital-cronometro {
+  opacity: 0;
+  visibility: hidden;
+}
+
 @media (prefers-reduced-motion: reduce) {
   #foco-digital-cronometro { transition: none; }
 }
