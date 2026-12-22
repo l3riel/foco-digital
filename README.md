@@ -2,7 +2,7 @@
 
 <p align="center"><img alt="Chrome e Edge" src="https://img.shields.io/badge/Chrome_e_Edge-Manifest_V3-0E5C5A?style=flat-square&labelColor=16302F&logo=googlechrome&logoColor=white"> <img alt="JavaScript" src="https://img.shields.io/badge/JavaScript-sem_dependências-C77F2B?style=flat-square&labelColor=16302F&logo=javascript&logoColor=white"> <img alt="Testes com Playwright" src="https://img.shields.io/badge/testes-Playwright-4457B8?style=flat-square&labelColor=16302F"> <img alt="Dados enviados: nenhum" src="https://img.shields.io/badge/dados_enviados-nenhum-2F8A5B?style=flat-square&labelColor=16302F"></p>
 
-Extensão para usar o Instagram e o YouTube no computador sem cair no scroll infinito. No Instagram, ela tira os Reels, o Explorar e o feed, faz uma pausa a cada 3 stories seguidos e limita o tempo de uso, mostrando um cronômetro no lugar do feed. No YouTube, tira os Shorts. Mensagens, pesquisa, perfis e vídeos comuns continuam como sempre.
+Extensão para usar o Instagram e o YouTube no computador sem cair no scroll infinito. No Instagram, ela tira os Reels, o Explorar e o feed, faz uma pausa a cada 5 stories seguidos e limita o tempo de uso, mostrando um cronômetro no lugar do feed. No YouTube, tira os Shorts. Mensagens, pesquisa, perfis e vídeos comuns continuam como sempre.
 
 **[⬇ Baixar a extensão](https://github.com/l3riel/foco-digital/releases/latest/download/foco-digital-extensao.zip)** e seguir os [4 passos da instalação](#instalar).
 
@@ -12,7 +12,7 @@ Extensão para usar o Instagram e o YouTube no computador sem cair no scroll inf
 |---|---|
 | **Reels e Explorar** | somem do menu, e os endereços levam de volta ao início |
 | **Feed inicial** | os posts não aparecem e a página para de carregar mais; no lugar, um cronômetro mostra quanto você já usou hoje |
-| **Stories** | a cada 3 seguidos, um aviso pergunta se você quer continuar e só libera depois de 40 s (ou você sai) |
+| **Stories** | a cada 5 seguidos, um aviso pergunta se você quer continuar e só libera depois de 40 s (ou você sai) |
 | **Tempo** | 30 minutos por dia, somando as abas visíveis |
 | **YouTube Shorts** | somem do menu, do início, da busca e dos canais, e `/shorts/` leva de volta ao início |
 | **Seus dados** | nada sai do navegador, e a extensão não lê mensagens nem senha |
@@ -34,9 +34,9 @@ No iPhone, há uma versão para o Safari que bloqueia Reels e Explorar: [userscr
 
 ## Avisos
 
-<p align="center"><img src="docs/imagens/aviso-stories.png" alt="Aviso: Você já viu 3 stories seguidos, com a contagem de 40 s e os botões Sair e Continuar" width="49%"> <img src="docs/imagens/aviso-tempo.png" alt="Aviso: Seu tempo de Instagram de hoje acabou" width="49%"></p>
+<p align="center"><img src="docs/imagens/aviso-stories.png" alt="Aviso: Você já viu 5 stories seguidos, com a contagem de 40 s e os botões Sair e Continuar" width="49%"> <img src="docs/imagens/aviso-tempo.png" alt="Aviso: Seu tempo de Instagram de hoje acabou" width="49%"></p>
 
-Ao tentar abrir o 4º story seguido, o aviso aparece: **Sair** volta ao início na hora, e **Continuar** só libera depois de 40 s. A conta recomeça a cada 3 stories e vale para todas as abas: fechar e reabrir os stories, abrir outra aba ou recarregar não zera nem pula a espera. Ela só zera depois de 10 minutos sem abrir nenhum story. Se você esperou os 40 s fora dos stories, o próximo abre direto. Quando o tempo acaba, o Instagram inteiro fica bloqueado, inclusive as mensagens. O tempo volta à meia-noite, no horário do seu computador.
+Ao tentar abrir o 6º story seguido, o aviso aparece: **Sair** volta ao início na hora, e **Continuar** só libera depois de 40 s. A conta recomeça a cada 5 stories e vale para todas as abas: fechar e reabrir os stories, abrir outra aba ou recarregar não zera nem pula a espera. Ela só zera depois de 10 minutos sem abrir nenhum story. Se você esperou os 40 s fora dos stories, o próximo abre direto. Quando o tempo acaba, o Instagram inteiro fica bloqueado, inclusive as mensagens. O tempo volta à meia-noite, no horário do seu computador.
 
 ## Como funciona
 
@@ -61,7 +61,7 @@ Os componentes e as decisões de cada parte estão em [ARQUITETURA.md](ARQUITETU
 Os números ficam no começo de `lib/limites.js`, na pasta da extensão:
 
 ```js
-const STORIES_SEGUIDOS = 3;
+const STORIES_SEGUIDOS = 5;
 const ESPERA_STORIES_SEGUNDOS = 40;
 const REINICIO_SEQUENCIA_MINUTOS = 10;
 const LIMITE_SEGUNDOS = 30 * 60; // 30 minutos
