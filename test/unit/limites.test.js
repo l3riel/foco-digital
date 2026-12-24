@@ -301,3 +301,107 @@ test('formatarRelogio mostra MM:SS com dois dígitos', () => {
     assert.equal(L.formatarRelogio(ruim), '00:00', String(ruim));
   }
 });
+
+// --- Limite diário configurável ---
+
+const cfg = (minutos, pendente = null) => ({ minutos, pendente });
+
+test('limite configurável: opções 5, 10, 15, 20 e 30, padrão e máximo de 30', () => {
+  assert.deepEqual(L.OPCOES_LIMITE_MINUTOS, [5, 10, 15, 20, 30]);
+  assert.equal(L.LIMITE_PADRAO_MINUTOS, 30);
+  assert.equal(Math.max(...L.OPCOES_LIMITE_MINUTOS) * 60, L.LIMITE_SEGUNDOS);
+  assert.equal(L.CHAVE_CONFIG, 'focoConfig');
+});
+
+test('normalizarConfig mantém a config válida', () => {
+  for (const minutos of L.OPCOES_LIMITE_MINUTOS) assert.deepEqual(L.normalizarConfig(cfg(minutos), DIA), cfg(minutos));
+  const comPendente = cfg(10, { minutos: 20, aPartirDe: '2026-12-21' });
+  assert.deepEqual(L.normalizarConfig(comPendente, DIA), comPendente);
+});
+
+test('normalizarConfig corrompida ou fora das opções cai em 30', () => {
+  const ruins = [undefined, null, 'x', 5, [], {}, { minutos: '10' }, { minutos: 0 }, { minutos: -5 },
+    { minutos: 7 }, { minutos: 60 }, { minutos: NaN }, { minutos: Infinity }];
+  for (const ruim of ruins) assert.deepEqual(L.normalizarConfig(ruim, DIA), cfg(30), JSON.stringify(ruim));
+});
+
+test('normalizarConfig descarta pendente corrompido e mantém o limite', () => {
+  const ruins = ['x', 1, {}, { minutos: 7, aPartirDe: '2026-12-21' }, { minutos: '20', aPartirDe: '2026-12-21' },
+    { minutos: 20 }, { minutos: 20, aPartirDe: 20261221 }, { minutos: 20, aPartirDe: 'amanhã' }, { minutos: 20, aPartirDe: '' }];
+  for (const pendente of ruins) {
+    assert.deepEqual(L.normalizarConfig(cfg(10, pendente), DIA), cfg(10), JSON.stringify(pendente));
+  }
+});
+
+test('normalizarConfig promove o pendente no dia certo (ou depois), nunca antes', () => {
+  const agendada = cfg(10, { minutos: 30, aPartirDe: '2026-12-21' });
+  assert.deepEqual(L.normalizarConfig(agendada, DIA), agendada);
+  assert.deepEqual(L.normalizarConfig(agendada, '2026-12-21'), cfg(30));
+  assert.deepEqual(L.normalizarConfig(agendada, '2027-01-05'), cfg(30));
+});
+
+test('limiteSegundos: limite de hoje em segundos, com o pendente só na data dele', () => {
+  const agendada = cfg(5, { minutos: 15, aPartirDe: '2026-12-21' });
+  assert.equal(L.limiteSegundos(agendada, DIA), 300);
+  assert.equal(L.limiteSegundos(agendada, '2026-12-21'), 900);
+  assert.equal(L.limiteSegundos(null, DIA), L.LIMITE_SEGUNDOS);
+});
+
+test('escolherLimite: diminuir vale agora, aumentar só amanhã, repetir é igual', () => {
+  assert.deepEqual(L.escolherLimite(cfg(30), 5, DIA), { config: cfg(5), efeito: 'agora' });
+  assert.deepEqual(L.escolherLimite(cfg(5), 20, DIA), {
+    config: cfg(5, { minutos: 20, aPartirDe: '2026-12-21' }),
+    efeito: 'amanha',
+  });
+  assert.deepEqual(L.escolherLimite(cfg(15), 15, DIA), { config: cfg(15), efeito: 'igual' });
+});
+
+test('escolherLimite: valor fora das opções é inválido e não mexe na config', () => {
+  const agendada = cfg(10, { minutos: 20, aPartirDe: '2026-12-21' });
+  for (const ruim of [0, 7, 31, 60, -5, '5', null, undefined, NaN]) {
+    assert.deepEqual(L.escolherLimite(agendada, ruim, DIA), { config: agendada, efeito: 'invalido' }, String(ruim));
+  }
+});
+
+test('escolherLimite: escolher o atual ou diminuir cancela o pendente; outro aumento o substitui', () => {
+  const agendada = cfg(10, { minutos: 30, aPartirDe: '2026-12-21' });
+  assert.deepEqual(L.escolherLimite(agendada, 10, DIA), { config: cfg(10), efeito: 'igual' });
+  assert.deepEqual(L.escolherLimite(agendada, 5, DIA), { config: cfg(5), efeito: 'agora' });
+  assert.deepEqual(L.escolherLimite(agendada, 15, DIA).config, cfg(10, { minutos: 15, aPartirDe: '2026-12-21' }));
+});
+
+test('escolherLimite: insistir no aumento no mesmo dia não o antecipa', () => {
+  let config = cfg(5);
+  for (const minutos of [30, 30, 20, 30]) config = L.escolherLimite(config, minutos, DIA).config;
+  assert.equal(L.limiteSegundos(config, DIA), 300);
+});
+
+test('escolherLimite: depois da promoção, compara com o valor já promovido', () => {
+  const agendada = cfg(10, { minutos: 30, aPartirDe: '2026-12-21' });
+  assert.deepEqual(L.escolherLimite(agendada, 20, '2026-12-21'), { config: cfg(20), efeito: 'agora' });
+});
+
+test('escolherLimite: "amanhã" atravessa a virada de mês e de ano', () => {
+  const casos = [['2026-11-30', '2026-12-01'], ['2026-12-31', '2027-01-01'], ['2027-02-28', '2027-03-01'], ['2028-02-28', '2028-02-29']];
+  for (const [hoje, amanha] of casos) {
+    const { config } = L.escolherLimite(cfg(5), 10, hoje);
+    assert.equal(config.pendente.aPartirDe, amanha, hoje);
+    assert.equal(L.limiteSegundos(config, hoje), 300);
+    assert.equal(L.limiteSegundos(config, amanha), 600);
+  }
+});
+
+test('limite reduzido abaixo do já usado: esgota na hora e não apaga os segundos', () => {
+  const estado = { data: DIA, segundos: 900 };
+  assert.equal(L.tempoEsgotado(estado, 1800), false);
+  assert.equal(L.tempoEsgotado(estado, 300), true);
+  assert.equal(L.bloqueioDaRota(estado, '/direct/inbox/', L.sequenciaNova(), 300), 'tempo');
+  assert.equal(L.somarSegundos(estado, 5, 300).segundos, 900);
+  assert.equal(L.somarSegundos(estado, -5, 300).segundos, 900);
+  assert.equal(L.normalizarEstado(estado, DIA).segundos, 900);
+});
+
+test('somarSegundos para no limite escolhido', () => {
+  const estado = { data: DIA, segundos: 298 };
+  assert.equal(L.somarSegundos(estado, 5, 300).segundos, 300);
+});
