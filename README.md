@@ -14,7 +14,7 @@ Extensão para usar o Instagram e o YouTube no computador sem cair no scroll inf
 | **Explorar** | a pesquisa funciona (contas, hashtags, lugares), mas a grade de posts não aparece; no lugar, o cronômetro |
 | **Feed inicial** | os posts não aparecem e a página para de carregar mais; no lugar, um cronômetro mostra quanto você já usou hoje |
 | **Stories** | a cada 5 seguidos, um aviso pergunta se você quer continuar e só libera depois de 40 s (ou você sai) |
-| **Tempo** | 30 minutos por dia, somando as abas visíveis |
+| **Tempo** | 30 minutos por dia (ou 5, 10, 15, 20, na engrenagem do cronômetro), somando as abas visíveis |
 | **YouTube Shorts** | somem do menu, do início, da busca e dos canais, e `/shorts/` leva de volta ao início |
 | **Seus dados** | nada sai do navegador, e a extensão não lê mensagens nem senha |
 
@@ -59,13 +59,15 @@ Os componentes e as decisões de cada parte estão em [ARQUITETURA.md](ARQUITETU
 
 ## Mudar os limites
 
-Os números ficam no começo de `lib/limites.js`, na pasta da extensão:
+O limite de tempo se escolhe na engrenagem ao lado do cronômetro: 5, 10, 15, 20 ou 30 minutos. Para não virar desculpa, diminuir vale na hora, mas aumentar só vale a partir do dia seguinte. Com o tempo de hoje esgotado, aumentar não libera nada.
+
+Os outros números ficam no começo de `lib/limites.js`, na pasta da extensão:
 
 ```js
 const STORIES_SEGUIDOS = 5;
 const ESPERA_STORIES_SEGUNDOS = 40;
 const REINICIO_SEQUENCIA_MINUTOS = 10;
-const LIMITE_SEGUNDOS = 30 * 60; // 30 minutos
+const LIMITE_SEGUNDOS = 30 * 60; // teto da engrenagem
 ```
 
 Salve e clique em recarregar (↻) em `chrome://extensions`. Se for mexer no código do projeto, edite `src/limites.js`: a cópia em `extensao/lib/` é gerada.
