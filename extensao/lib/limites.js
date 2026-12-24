@@ -4,7 +4,13 @@
 // Roda no Node (testes) e como content script (copiado para extensao/lib/ por scripts/sincronizar-regras.js).
 
 // Os limites ficam só aqui: o aviso, o content script e os testes leem estas constantes.
+// O limite diário é configurável, mas nunca passa de LIMITE_SEGUNDOS (o máximo).
 const LIMITE_SEGUNDOS = 30 * 60;
+const OPCOES_LIMITE_MINUTOS = [5, 10, 15, 20, 30];
+const LIMITE_PADRAO_MINUTOS = 30;
+// Config: { minutos, pendente: null | { minutos, aPartirDe: 'AAAA-MM-DD' } }. Diminuir vale na hora; aumentar
+// fica pendente até o dia seguinte, para não dar para destravar o dia de hoje.
+const CHAVE_CONFIG = 'focoConfig';
 // Pausa nos stories: ao tentar abrir o próximo depois de STORIES_SEGUIDOS diferentes em sequência,
 // o aviso segura o usuário por ESPERA_STORIES_SEGUNDOS antes de liberar o "Continuar".
 const STORIES_SEGUIDOS = 5;
@@ -52,6 +58,48 @@ function estadoValido(estado, dia) {
 function normalizarEstado(bruto, dia = dataLocal()) {
   if (!estadoValido(bruto, dia)) return estadoNovo(dia);
   return { data: bruto.data, segundos: Math.min(bruto.segundos, LIMITE_SEGUNDOS) };
+}
+
+// --- Configuração do limite diário ---
+
+function diaSeguinte(dia) {
+  const [ano, mes, numero] = dia.split('-').map(Number);
+  // Meio-dia: o horário de verão não empurra a data; o Date resolve a virada de mês e de ano.
+  return dataLocal(new Date(ano, mes - 1, numero + 1, 12));
+}
+
+// Config válida para o dia `dia`: valores fora das opções caem no padrão (ou descartam o pendente), e o aumento
+// pendente cuja data chegou passa a valer.
+function normalizarConfig(bruto, dia = dataLocal()) {
+  const origem = bruto !== null && typeof bruto === 'object' ? bruto : {};
+  const minutos = OPCOES_LIMITE_MINUTOS.includes(origem.minutos) ? origem.minutos : LIMITE_PADRAO_MINUTOS;
+  const agendado = origem.pendente;
+  if (
+    !agendado ||
+    !OPCOES_LIMITE_MINUTOS.includes(agendado.minutos) ||
+    typeof agendado.aPartirDe !== 'string' ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(agendado.aPartirDe)
+  ) {
+    return { minutos, pendente: null };
+  }
+  if (agendado.aPartirDe <= dia) return { minutos: agendado.minutos, pendente: null };
+  return { minutos, pendente: { minutos: agendado.minutos, aPartirDe: agendado.aPartirDe } };
+}
+
+// Limite que vale em `dia`, em segundos.
+function limiteSegundos(config, dia = dataLocal()) {
+  return normalizarConfig(config, dia).minutos * 60;
+}
+
+// Aplica a escolha do usuário. Escolher o valor atual ou um menor cancela o aumento pendente.
+function escolherLimite(config, minutos, dia = dataLocal()) {
+  const atual = normalizarConfig(config, dia);
+  if (!OPCOES_LIMITE_MINUTOS.includes(minutos)) return { config: atual, efeito: 'invalido' };
+  if (minutos > atual.minutos) {
+    const pendente = { minutos, aPartirDe: diaSeguinte(dia) };
+    return { config: { minutos: atual.minutos, pendente }, efeito: 'amanha' };
+  }
+  return { config: { minutos, pendente: null }, efeito: minutos < atual.minutos ? 'agora' : 'igual' };
 }
 
 function caminhoParaLimites(url) {
@@ -161,18 +209,19 @@ function liberarStories(seq, agora = Date.now()) {
 }
 
 // Soma segundos de uso, com teto por tique e sem passar do limite. Valor inválido ou negativo não soma.
-function somarSegundos(estado, delta) {
+// Quem já passou de um limite reduzido hoje mantém o que usou: a soma nunca diminui os segundos.
+function somarSegundos(estado, delta, limite = LIMITE_SEGUNDOS) {
   const valido = Number.isFinite(delta) && delta > 0 ? Math.min(delta, TETO_TIQUE_SEGUNDOS) : 0;
-  return { ...estado, segundos: Math.min(LIMITE_SEGUNDOS, estado.segundos + valido) };
+  return { ...estado, segundos: Math.max(estado.segundos, Math.min(limite, estado.segundos + valido)) };
 }
 
-function tempoEsgotado(estado) {
-  return estado.segundos >= LIMITE_SEGUNDOS;
+function tempoEsgotado(estado, limite = LIMITE_SEGUNDOS) {
+  return estado.segundos >= limite;
 }
 
 // Qual aviso cobre esta rota agora: 'tempo' (qualquer rota, tem prioridade), 'stories' (só /stories/) ou null.
-function bloqueioDaRota(estado, url, seq = sequenciaNova()) {
-  if (tempoEsgotado(estado)) return 'tempo';
+function bloqueioDaRota(estado, url, seq = sequenciaNova(), limite = LIMITE_SEGUNDOS) {
+  if (tempoEsgotado(estado, limite)) return 'tempo';
   if (storiesEmEspera(seq) && ehRotaStories(url)) return 'stories';
   return null;
 }
@@ -195,6 +244,12 @@ function formatarRelogio(segundos) {
 
 const API_LIMITES = {
   LIMITE_SEGUNDOS,
+  OPCOES_LIMITE_MINUTOS,
+  LIMITE_PADRAO_MINUTOS,
+  CHAVE_CONFIG,
+  normalizarConfig,
+  limiteSegundos,
+  escolherLimite,
   STORIES_SEGUIDOS,
   ESPERA_STORIES_SEGUNDOS,
   REINICIO_SEQUENCIA_MINUTOS,

@@ -188,3 +188,126 @@ html[data-foco-explorar]:has(main input:focus, main input:not(:placeholder-shown
 @media (prefers-reduced-motion: reduce) {
   #foco-digital-cronometro[data-foco-esgotado] .foco-digital-cronometro__visor { animation: none; }
 }
+
+/* Engrenagem e painel do limite diário. Só eles capturam cliques; o resto do cartão continua sem capturar. */
+#foco-digital-cronometro .foco-digital-cronometro__engrenagem {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.45);
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+/* Cartão ainda invisível: nada de clique nem foco num botão que não se vê. */
+#foco-digital-cronometro:not([data-foco-visivel]) .foco-digital-cronometro__engrenagem {
+  visibility: hidden;
+}
+
+#foco-digital-cronometro .foco-digital-cronometro__engrenagem svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+
+#foco-digital-cronometro .foco-digital-cronometro__engrenagem:hover,
+#foco-digital-cronometro .foco-digital-cronometro__engrenagem[aria-expanded="true"] {
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.85);
+}
+
+#foco-digital-cronometro button:focus-visible {
+  outline: 2px solid var(--foco-led);
+  outline-offset: 2px;
+}
+
+#foco-digital-cronometro .foco-digital-cronometro__painel {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  width: 260px;
+  padding: 14px;
+  border-radius: 14px;
+  background: #0d0d0d;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  pointer-events: auto;
+}
+
+#foco-digital-cronometro .foco-digital-cronometro__painel[hidden] {
+  display: none;
+}
+
+#foco-digital-cronometro .foco-digital-cronometro__titulo,
+#foco-digital-cronometro .foco-digital-cronometro__mensagem,
+#foco-digital-cronometro .foco-digital-cronometro__amanha {
+  margin: 0;
+}
+
+#foco-digital-cronometro .foco-digital-cronometro__opcoes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+#foco-digital-cronometro .foco-digital-cronometro__opcao {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 70px;
+  min-height: 44px;
+  margin: 0;
+  padding: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 8px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.85);
+  font: inherit;
+  cursor: pointer;
+}
+
+#foco-digital-cronometro .foco-digital-cronometro__opcao:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+#foco-digital-cronometro .foco-digital-cronometro__opcao[aria-checked="true"] {
+  border-color: var(--foco-led);
+  background: var(--foco-led-apagado);
+  color: #fff;
+}
+
+#foco-digital-cronometro .foco-digital-cronometro__opcao[data-foco-pendente] {
+  border-style: dashed;
+  border-color: var(--foco-led);
+}
+
+#foco-digital-cronometro .foco-digital-cronometro__quando {
+  display: none;
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 11px;
+}
+
+#foco-digital-cronometro .foco-digital-cronometro__opcao[data-foco-amanha] .foco-digital-cronometro__quando {
+  display: block;
+}
+
+#foco-digital-cronometro .foco-digital-cronometro__mensagem:not(:empty),
+#foco-digital-cronometro .foco-digital-cronometro__amanha:not(:empty) {
+  margin-top: 10px;
+}

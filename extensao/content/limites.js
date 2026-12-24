@@ -3,6 +3,7 @@
 // O estado diário (data e segundos de uso) mora em chrome.storage.local, por perfil do Chrome.
 // A sequência de stories e o fim da espera moram em chave própria do chrome.storage.local, compartilhada entre
 // abas e entre fechamentos do story: fechar e reabrir, F5 ou outra aba não zeram a trava nem pulam a espera.
+// O limite diário escolhido pelo usuário também tem chave própria; a regra de quando vale está na lógica pura.
 // Não lê textos nem dados da conta, não usa rede e só olha a URL e se a aba está visível.
 (() => {
   const L = globalThis.FocoLimites;
@@ -26,6 +27,7 @@
 
   let estado = L.estadoNovo();
   let sequencia = L.sequenciaNova(); // stories seguidos e fim da espera (espelho do armazenamento)
+  let config = L.normalizarConfig(null); // limite diário escolhido (espelho do armazenamento)
   let pendente = 0; // segundos contados nesta aba e ainda não gravados
   let ultimoRelogio = null; // Date.now() do último tique enquanto a aba esteve visível
   let proximaGravacao = 0;
@@ -52,6 +54,9 @@
       return false;
     }
   }
+
+  // Limite que vale hoje (um aumento agendado só conta a partir da data dele).
+  const limite = () => L.limiteSegundos(config, L.dataLocal());
 
   // Segundos de uso contando o que esta aba ainda não gravou.
   function estadoEfetivo() {
@@ -90,6 +95,23 @@
     return tarefa();
   }
 
+  // O aumento agendado chegou na data: grava a config já promovida, sob a mesma trava, relendo para não
+  // sobrescrever uma escolha feita nesse meio tempo.
+  async function promoverConfigArmazenada() {
+    const tarefa = async () => {
+      const lido = await chrome.storage.local.get(L.CHAVE_CONFIG);
+      const bruto = lido[L.CHAVE_CONFIG];
+      const nova = L.normalizarConfig(bruto, L.dataLocal());
+      if (promoveu(bruto, nova)) await chrome.storage.local.set({ [L.CHAVE_CONFIG]: nova });
+      return nova;
+    };
+    if (navigator.locks && navigator.locks.request) return navigator.locks.request(TRAVA, tarefa);
+    return tarefa();
+  }
+
+  const promoveu = (bruto, nova) => Boolean(bruto && bruto.pendente) && nova.pendente === null
+    && bruto.pendente.aPartirDe <= L.dataLocal();
+
   // Nunca lança: falha de armazenamento devolve null; contexto invalidado desliga o script.
   async function tentar(alterar, daSequencia = false) {
     if (!contextoValido()) {
@@ -110,9 +132,11 @@
       return;
     }
     try {
-      const lido = await chrome.storage.local.get([L.CHAVE_ARMAZENAMENTO, L.CHAVE_SEQUENCIA]);
+      const lido = await chrome.storage.local.get([L.CHAVE_ARMAZENAMENTO, L.CHAVE_SEQUENCIA, L.CHAVE_CONFIG]);
       estado = L.normalizarEstado(lido[L.CHAVE_ARMAZENAMENTO], L.dataLocal());
       sequencia = L.normalizarSequencia(lido[L.CHAVE_SEQUENCIA], Date.now());
+      config = L.normalizarConfig(lido[L.CHAVE_CONFIG], L.dataLocal());
+      if (promoveu(lido[L.CHAVE_CONFIG], config)) config = await promoverConfigArmazenada();
     } catch {
       if (!contextoValido()) encerrar();
     }
@@ -127,7 +151,7 @@
     const resultado = await tentar((atual) => {
       let novo = atual;
       for (let resto = soma; resto > 0; resto -= L.TETO_TIQUE_SEGUNDOS) {
-        novo = L.somarSegundos(novo, Math.min(resto, L.TETO_TIQUE_SEGUNDOS));
+        novo = L.somarSegundos(novo, Math.min(resto, L.TETO_TIQUE_SEGUNDOS), limite());
       }
       return { estado: novo };
     });
@@ -144,7 +168,7 @@
   // --- Relógio ---
 
   function acumular(agora) {
-    if (ultimoRelogio !== null && !L.tempoEsgotado(estadoEfetivo())) {
+    if (ultimoRelogio !== null && !L.tempoEsgotado(estadoEfetivo(), limite())) {
       const delta = (agora - ultimoRelogio) / 1000;
       // Teto por tique: suspensão do PC ou aba congelada não viram tempo de uso.
       if (Number.isFinite(delta) && delta > 0) pendente += Math.min(delta, L.TETO_TIQUE_SEGUNDOS);
@@ -168,7 +192,7 @@
       if (L.dataLocal(new Date(agora)) !== estado.data) virouODia();
       if (visivel()) acumular(agora);
       if (location.href !== ultimaUrl) tratarRota(true); // reserva dos eventos de rota
-      if (pendente > 0 && (agora >= proximaGravacao || L.tempoEsgotado(estadoEfetivo()))) gravar();
+      if (pendente > 0 && (agora >= proximaGravacao || L.tempoEsgotado(estadoEfetivo(), limite()))) gravar();
       reavaliar();
     } catch {
       if (!contextoValido()) encerrar();
@@ -422,7 +446,7 @@
 
   function reavaliar() {
     if (encerrado) return;
-    const tipo = L.bloqueioDaRota(estadoEfetivo(), location.href, sequencia);
+    const tipo = L.bloqueioDaRota(estadoEfetivo(), location.href, sequencia, limite());
     if (tipo) abrirAviso(tipo);
     else fecharAviso();
     atualizarEspera();
@@ -451,6 +475,9 @@
     }
     if (mudancas[L.CHAVE_SEQUENCIA]) {
       sequencia = L.normalizarSequencia(mudancas[L.CHAVE_SEQUENCIA].newValue, Date.now());
+    }
+    if (mudancas[L.CHAVE_CONFIG]) {
+      config = L.normalizarConfig(mudancas[L.CHAVE_CONFIG].newValue, L.dataLocal());
     }
     reavaliar();
   }
